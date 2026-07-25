@@ -1,9 +1,14 @@
 class AppState {
   constructor() {
-    this.accessToken = localStorage.getItem('hf_access_token') || '';
-    this.repoName = localStorage.getItem('hf_repo_name') || '';
-    this.passphrase = sessionStorage.getItem('vault_passphrase') || '';
-    this.isVaultUnlocked = false;
+    this.accessToken = localStorage.getItem('hf_access_token') || import.meta.env.VITE_HF_ACCESS_TOKEN || '';
+    this.repoName = localStorage.getItem('hf_repo_name') || import.meta.env.VITE_HF_REPO_NAME || '';
+    
+    const envPassphrase = import.meta.env.VITE_VAULT_PASSPHRASE || '';
+    this.passphrase = sessionStorage.getItem('vault_passphrase') || envPassphrase;
+    this.isVaultUnlocked = !!this.passphrase;
+    if (envPassphrase && !sessionStorage.getItem('vault_passphrase')) {
+      sessionStorage.setItem('vault_passphrase', envPassphrase);
+    }
     
     this.files = [];
     this.loading = false;

@@ -42,11 +42,11 @@ export function renderFileGrid(container) {
 
   container.innerHTML = `
     <!-- Path Breadcrumbs -->
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
-      <div style="display: flex; align-items: center; gap: 8px; font-size: 0.95rem; background: #FFFFFF; padding: 8px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 0.95rem; background: #FFFFFF; padding: 6px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
         ${breadcrumbs.map((crumb, idx) => `
           ${idx > 0 ? '<span style="color: var(--text-subtle);">/</span>' : ''}
-          <button class="crumb-btn" data-path="${crumb.path}" style="background: none; border: none; color: ${idx === breadcrumbs.length - 1 ? 'var(--text-main)' : 'var(--accent-primary)'}; font-weight: ${idx === breadcrumbs.length - 1 ? '700' : '500'}; cursor: pointer; font-size: 0.95rem;">
+          <button class="crumb-btn" data-path="${crumb.path}" style="background: none; border: none; color: ${idx === breadcrumbs.length - 1 ? 'var(--text-main)' : 'var(--accent-primary)'}; font-weight: ${idx === breadcrumbs.length - 1 ? '700' : '500'}; cursor: pointer; font-size: 0.9rem;">
             ${idx === 0 ? '🏠 ' : ''}${crumb.name}
           </button>
         `).join('')}
@@ -60,14 +60,14 @@ export function renderFileGrid(container) {
 
     <!-- Bulk Operations Toolbar -->
     ${isMultiSelectActive ? `
-      <div style="display: flex; align-items: center; justify-content: space-between; background: var(--accent-blue-light); border: 1px solid var(--accent-primary); padding: 10px 18px; border-radius: var(--radius-md); margin-bottom: 20px;">
-        <div style="font-weight: 600; font-size: 0.9rem; color: var(--accent-primary);">
+      <div style="display: flex; align-items: center; justify-content: space-between; background: var(--accent-blue-light); border: 1px solid var(--accent-primary); padding: 8px 14px; border-radius: var(--radius-md); margin-bottom: 16px;">
+        <div style="font-weight: 600; font-size: 0.88rem; color: var(--accent-primary);">
           ✓ ${state.selectedFilePaths.size} item(s) selected
         </div>
-        <div style="display: flex; gap: 10px;">
-          <button class="btn btn-secondary" id="btn-bulk-star" style="padding: 6px 12px; font-size: 0.8rem;">⭐ Toggle Star</button>
-          <button class="btn btn-danger" id="btn-bulk-delete" style="padding: 6px 12px; font-size: 0.8rem;">🗑️ Delete Selected</button>
-          <button class="btn btn-secondary" id="btn-clear-selection" style="padding: 6px 12px; font-size: 0.8rem;">✕ Clear</button>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-secondary" id="btn-bulk-star" style="padding: 4px 10px; font-size: 0.78rem;">⭐ Toggle Star</button>
+          <button class="btn btn-danger" id="btn-bulk-delete" style="padding: 4px 10px; font-size: 0.78rem;">🗑️ Delete Selected</button>
+          <button class="btn btn-secondary" id="btn-clear-selection" style="padding: 4px 10px; font-size: 0.78rem;">✕ Clear</button>
         </div>
       </div>
     ` : ''}
@@ -80,7 +80,7 @@ export function renderFileGrid(container) {
         <button class="btn btn-primary" id="btn-upload-empty">⚡ Upload File Here</button>
       </div>
     ` : `
-      <div class="${state.viewMode === 'grid' ? 'file-grid' : 'file-list-container'}" style="${state.viewMode === 'list' ? 'display: flex; flex-direction: column; gap: 8px;' : ''}">
+      <div class="${state.viewMode === 'grid' ? 'file-grid' : 'compact-file-list'}" style="${state.viewMode === 'list' ? 'background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm);' : ''}">
         
         <!-- Render Folders -->
         ${folderContents.folders.map(folderName => {
@@ -88,12 +88,12 @@ export function renderFileGrid(container) {
 
           if (state.viewMode === 'list') {
             return `
-              <div class="file-card folder-card-item" data-folder="${folderPath}" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 18px; background: #F8FAFC; border-color: var(--border-color);">
-                <div style="display: flex; align-items: center; gap: 14px;">
-                  <div class="file-icon" style="width: 36px; height: 36px; background: var(--accent-blue-light); color: var(--accent-primary); font-size: 1.2rem;">📁</div>
-                  <div style="font-weight: 600;">${folderName}</div>
+              <div class="file-card-item folder-card-item" data-folder="${folderPath}" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s; background: #F8FAFC;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <div style="font-size: 1.1rem; color: var(--accent-primary);">📁</div>
+                  <div style="font-weight: 600; font-size: 0.9rem;">${folderName}</div>
                 </div>
-                <span style="color: var(--text-subtle); font-size: 0.85rem;">Folder →</span>
+                <span style="color: var(--text-subtle); font-size: 0.8rem;">Directory →</span>
               </div>
             `;
           }
@@ -129,19 +129,19 @@ export function renderFileGrid(container) {
 
           if (state.viewMode === 'list') {
             return `
-              <div class="file-card file-card-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 18px; ${isSelected ? 'border-color: var(--accent-primary); background: var(--accent-blue-light);' : ''}">
-                <div style="display: flex; align-items: center; gap: 14px; overflow: hidden;">
-                  <input type="checkbox" class="file-select-chk" data-path="${file.path}" ${isSelected ? 'checked' : ''} style="width: 16px; height: 16px; cursor: pointer;" />
-                  <div class="file-icon ${category}" style="width: 36px; height: 36px; font-size: 1.1rem;">${iconSymbol}</div>
-                  <div>
-                    <div class="file-name" style="font-size: 0.95rem;">${cleanName} ${isStarred ? '⭐' : ''}</div>
-                    <div style="font-size: 0.75rem; color: var(--text-subtle);">${file.path}</div>
+              <div class="file-card-item list-row-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s; background: ${isSelected ? 'var(--accent-blue-light)' : '#FFFFFF'};">
+                <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
+                  <input type="checkbox" class="file-select-chk" data-path="${file.path}" ${isSelected ? 'checked' : ''} style="width: 15px; height: 15px; cursor: pointer;" />
+                  <div style="font-size: 1.1rem; flex-shrink: 0;">${iconSymbol}</div>
+                  <div class="file-name" style="font-size: 0.88rem; font-weight: 500; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    ${cleanName} ${isStarred ? '⭐' : ''}
                   </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 16px;">
-                  ${encrypted ? '<span class="lock-badge">🔒 AES-256</span>' : ''}
-                  <span style="font-size: 0.85rem; color: var(--text-subtle); width: 80px; text-align: right;">${formatBytes(file.size)}</span>
-                  <button class="icon-btn btn-ctx-menu" data-index="${idx}" style="width: 30px; height: 30px;">⋮</button>
+                
+                <div style="display: flex; align-items: center; gap: 16px; flex-shrink: 0; margin-left: 16px;">
+                  ${encrypted ? '<span class="lock-badge" style="padding: 2px 7px; font-size: 0.72rem;">🔒 AES-256</span>' : ''}
+                  <span style="font-size: 0.82rem; color: var(--text-subtle); min-width: 70px; text-align: right;">${formatBytes(file.size)}</span>
+                  <button class="icon-btn btn-ctx-menu" data-index="${idx}" style="width: 28px; height: 28px; border: none; background: transparent; color: var(--text-subtle);">⋮</button>
                 </div>
               </div>
             `;
@@ -162,7 +162,6 @@ export function renderFileGrid(container) {
 
               <div>
                 <div class="file-name" title="${cleanName}">${cleanName} ${isStarred ? '⭐' : ''}</div>
-                <div style="font-size: 0.75rem; color: var(--text-subtle); margin-top: 2px;">${file.path}</div>
               </div>
 
               <div class="file-meta">
@@ -201,7 +200,7 @@ export function renderFileGrid(container) {
     });
   });
 
-  container.querySelectorAll('.file-card-item').forEach(card => {
+  container.querySelectorAll('.file-card-item, .list-row-item').forEach(card => {
     card.addEventListener('click', (e) => {
       if (e.target.closest('.file-select-chk') || e.target.closest('.btn-ctx-menu')) return;
       const idx = parseInt(card.dataset.index);
@@ -214,6 +213,19 @@ export function renderFileGrid(container) {
       const idx = parseInt(card.dataset.index);
       const file = folderContents.files[idx];
       showContextMenu(e.clientX, e.clientY, file);
+    });
+  });
+
+  container.querySelectorAll('.list-row-item').forEach(row => {
+    row.addEventListener('mouseenter', () => {
+      if (!row.classList.contains('selected')) {
+        row.style.background = '#F8FAFC';
+      }
+    });
+    row.addEventListener('mouseleave', () => {
+      if (!row.classList.contains('selected')) {
+        row.style.background = '#FFFFFF';
+      }
     });
   });
 

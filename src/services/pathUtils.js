@@ -1,8 +1,18 @@
-export function calculateProgress(loaded, total, elapsedMs) {
-  const percent = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
-  const elapsedSec = elapsedMs / 1000;
-  const speedBytesPerSec = elapsedSec > 0 ? Math.round(loaded / elapsedSec) : 0;
-  const remainingBytes = total - loaded;
+export function calculateProgress(loadedBytes, totalBytes, elapsedTimeMs) {
+  // FIX #2: Prevent negative ETA and NaN/Infinity when loadedBytes >= totalBytes or invalid inputs
+  if (!totalBytes || totalBytes <= 0 || loadedBytes < 0) {
+    return {
+      percent: 0,
+      speedBytesPerSec: 0,
+      etaSeconds: 0
+    };
+  }
+
+  const percent = Math.min(100, Math.max(0, Math.round((loadedBytes / totalBytes) * 100)));
+  const elapsedSec = Math.max(0.1, elapsedTimeMs / 1000);
+  const speedBytesPerSec = loadedBytes / elapsedSec;
+
+  const remainingBytes = Math.max(0, totalBytes - loadedBytes);
   const etaSeconds = speedBytesPerSec > 0 ? Math.ceil(remainingBytes / speedBytesPerSec) : 0;
 
   return {
@@ -12,46 +22,72 @@ export function calculateProgress(loaded, total, elapsedMs) {
   };
 }
 
+export function formatDuration(seconds) {
+  if (!seconds || seconds <= 0 || !isFinite(seconds)) return '0s';
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const remS = s % 60;
+  if (m < 60) {
+    return remS > 0 ? `${m}m ${remS}s` : `${m}m`;
+  }
+  const h = Math.floor(m / 60);
+  const remM = m % 60;
+  return remM > 0 ? `${h}h ${remM}m` : `${h}h`;
+}
+
 export function parseFolderPath(currentPath) {
   if (!currentPath) {
     return [{ name: 'Home', path: '' }];
   }
 
-  const parts = currentPath.split('/').filter(Boolean);
+  const segments = currentPath.split('/').filter(Boolean);
   const breadcrumbs = [{ name: 'Home', path: '' }];
 
-  let accumulated = '';
-  for (const part of parts) {
-    accumulated = accumulated ? `${accumulated}/${part}` : part;
-    breadcrumbs.push({ name: part, path: accumulated });
+  let accumulatedPath = '';
+  for (const seg of segments) {
+    accumulatedPath = accumulatedPath ? `${accumulatedPath}/${seg}` : seg;
+    breadcrumbs.push({
+      name: seg,
+      path: accumulatedPath
+    });
   }
 
   return breadcrumbs;
 }
 
-export function getFolderContents(allFiles, currentPath) {
-  const folders = new Set();
-  const files = [];
+export function getFolderContents(files, currentPath = '') {
+  // FIX #3: Guard against null, undefined, or non-array files and invalid file objects missing path
+  const foldersSet = new Set();
+  const directFiles = [];
+  const safeFiles = Array.isArray(files) ? files : [];
 
   const prefix = currentPath ? `${currentPath}/` : '';
 
-  for (const file of allFiles) {
-    if (currentPath && !file.path.startsWith(prefix)) {
-      continue;
+  safeFiles.forEach(file => {
+    if (!file || typeof file.path !== 'string') return;
+    if (prefix) {
+      if (file.path.startsWith(prefix)) {
+        const relative = file.path.slice(prefix.length);
+        const parts = relative.split('/');
+        if (parts.length > 1) {
+          foldersSet.add(parts[0]);
+        } else {
+          directFiles.push(file);
+        }
+      }
+    } else {
+      const parts = file.path.split('/');
+      if (parts.length > 1) {
+        foldersSet.add(parts[0]);
+      } else {
+        directFiles.push(file);
+      }
     }
-
-    const relativePath = currentPath ? file.path.slice(prefix.length) : file.path;
-    const parts = relativePath.split('/');
-
-    if (parts.length > 1) {
-      folders.add(parts[0]);
-    } else if (parts.length === 1 && parts[0]) {
-      files.push(file);
-    }
-  }
+  });
 
   return {
-    folders: Array.from(folders).sort(),
-    files
+    folders: Array.from(foldersSet).sort(),
+    files: directFiles
   };
 }

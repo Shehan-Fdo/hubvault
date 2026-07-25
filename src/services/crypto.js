@@ -51,6 +51,11 @@ export async function encryptBuffer(dataBuffer, passphrase) {
 }
 
 export async function decryptBuffer(encryptedBuffer, passphrase) {
+  // FIX #7: Explicitly validate buffer input before attempting TypedArray creation
+  if (!encryptedBuffer || !(encryptedBuffer instanceof ArrayBuffer || ArrayBuffer.isView(encryptedBuffer))) {
+    throw new Error('Invalid buffer provided for decryption');
+  }
+
   const encryptedBytes = new Uint8Array(encryptedBuffer);
 
   if (encryptedBytes.byteLength < SALT_SIZE + IV_SIZE) {

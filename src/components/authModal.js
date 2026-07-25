@@ -8,34 +8,70 @@ export function renderAuthModal() {
 
   const modal = document.createElement('div');
   modal.id = 'auth-modal';
-  modal.className = `modal-overlay ${!state.accessToken ? 'open' : ''}`;
+  modal.className = 'modal-overlay';
 
   modal.innerHTML = `
-    <div class="modal-card">
+    <div class="modal-card" style="max-width: 480px;">
       <div class="modal-header">
-        <h2 class="modal-title">🔐 Storage Vault Setup</h2>
+        <h2 class="modal-title">⚙️ Storage Vault Settings</h2>
+        <button class="icon-btn" id="btn-close-auth">✕</button>
       </div>
+
       <form id="auth-form">
         <div class="form-group">
-          <label for="input-hf-token">Hugging Face Access Token (Write Permission)</label>
-          <input type="password" id="input-hf-token" placeholder="hf_xxxxxxxxxxxxxxxxxxxx" value="${state.accessToken}" required />
-          <small style="color: var(--text-subtle); font-size: 0.75rem;">Get token from HF Settings -> Access Tokens</small>
+          <label for="hf-token">Hugging Face Access Token (Write Access)</label>
+          <input 
+            type="password" 
+            id="hf-token" 
+            placeholder="hf_..." 
+            value="${state.accessToken}" 
+            required 
+          />
+          <div style="font-size: 0.75rem; color: var(--text-subtle); margin-top: 2px;">
+            Token needs write permissions to manage dataset repositories.
+          </div>
         </div>
 
         <div class="form-group">
-          <label for="input-repo-name">HF Dataset Repository Name</label>
-          <input type="text" id="input-repo-name" placeholder="username/my-private-storage" value="${state.repoName}" required />
+          <label for="hf-private-repo">🔒 Private Vault Dataset Repository</label>
+          <input 
+            type="text" 
+            id="hf-private-repo" 
+            placeholder="Username/PrivateStorage" 
+            value="${state.privateRepoName}" 
+            required 
+          />
         </div>
 
         <div class="form-group">
-          <label for="input-passphrase">Master Vault Encryption Passphrase</label>
-          <input type="password" id="input-passphrase" placeholder="Enter secret encryption key" value="${state.passphrase}" />
-          <small style="color: var(--text-subtle); font-size: 0.75rem;">Used locally for Web Crypto AES-256-GCM zero-knowledge encryption</small>
+          <label for="hf-public-repo">🌐 Public Storage Dataset Repository</label>
+          <input 
+            type="text" 
+            id="hf-public-repo" 
+            placeholder="Username/PublicStorage" 
+            value="${state.publicRepoName}" 
+            required 
+          />
+        </div>
+
+        <div style="height: 1px; background: var(--border-color); margin: 16px 0;"></div>
+
+        <div class="form-group">
+          <label for="vault-passphrase">🔑 AES-256 Vault Encryption Passphrase</label>
+          <input 
+            type="password" 
+            id="vault-passphrase" 
+            placeholder="Enter passphrase for zero-knowledge E2EE" 
+            value="${state.passphrase || ''}" 
+          />
+          <div style="font-size: 0.75rem; color: var(--text-subtle); margin-top: 2px;">
+            Derives 256-bit key via PBKDF2. Optional for public files.
+          </div>
         </div>
 
         <div style="margin-top: 24px; display: flex; gap: 12px; justify-content: flex-end;">
-          ${state.accessToken ? '<button type="button" class="btn btn-secondary" id="btn-cancel-auth">Cancel</button>' : ''}
-          <button type="submit" class="btn btn-primary" id="btn-save-auth">Connect & Unlock Storage</button>
+          <button type="button" class="btn btn-secondary" id="btn-cancel-auth">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-auth">Save & Connect</button>
         </div>
       </form>
     </div>
@@ -43,47 +79,38 @@ export function renderAuthModal() {
 
   document.body.appendChild(modal);
 
-  const form = modal.querySelector('#auth-form');
+  const closeBtn = modal.querySelector('#btn-close-auth');
   const cancelBtn = modal.querySelector('#btn-cancel-auth');
+  const form = modal.querySelector('#auth-form');
 
-  if (cancelBtn) {
-    cancelBtn.addEventListener('click', () => {
-      modal.classList.remove('open');
-    });
-  }
+  const closeModal = () => modal.classList.remove('open');
+  closeBtn.addEventListener('click', closeModal);
+  cancelBtn.addEventListener('click', closeModal);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const token = modal.querySelector('#input-hf-token').value.trim();
-    const repo = modal.querySelector('#input-repo-name').value.trim();
-    const passphrase = modal.querySelector('#input-passphrase').value;
+    const token = modal.querySelector('#hf-token').value.trim();
+    const privateRepo = modal.querySelector('#hf-private-repo').value.trim();
+    const publicRepo = modal.querySelector('#hf-public-repo').value.trim();
+    const passphrase = modal.querySelector('#vault-passphrase').value.trim();
 
-    const saveBtn = modal.querySelector('#btn-save-auth');
-    saveBtn.disabled = true;
-    saveBtn.innerText = 'Connecting to Hugging Face...';
+    state.setLoading(true);
+    closeModal();
 
     try {
-      const res = await verifyTokenAndRepo(token, repo);
-      state.setCredentials(token, repo);
+      state.setCredentials(token, privateRepo, publicRepo);
       state.setPassphrase(passphrase);
 
-      if (res.created) {
-        showToast('Private dataset repository created on Hugging Face!', 'success');
-      } else {
-        showToast('Connected to Hugging Face dataset successfully!', 'success');
-      }
+      showToast(`Verifying ${state.repoName}...`, 'info');
+      await verifyTokenAndRepo(token, state.repoName, state.vaultMode === 'private');
 
-      modal.classList.remove('open');
-
-      // Refresh file list
-      state.setLoading(true);
-      const files = await fetchFileList(token, repo);
+      const files = await fetchFileList(token, state.repoName);
       state.setFiles(files);
+
+      showToast('Storage Vault connected successfully!', 'success');
     } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      saveBtn.disabled = false;
-      saveBtn.innerText = 'Connect & Unlock Storage';
+      state.setLoading(false);
+      showToast(`Connection failed: ${err.message}`, 'error');
     }
   });
 }

@@ -3,6 +3,7 @@ import { isEncryptedFileName, getCleanFileName, getFileCategory, formatBytes } f
 import { decryptBuffer } from '../services/crypto.js';
 import { downloadFileFromHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
 import { triggerDirectDownload } from './fileGrid.js';
+import { showConfirmModal } from './confirmModal.js';
 import { showToast } from './toast.js';
 import { openAuthModal } from './authModal.js';
 
@@ -72,7 +73,6 @@ export async function openPreviewModal(file) {
 
   closeBtn.addEventListener('click', () => modal.remove());
 
-  // Handle direct download button inside modal
   const directDlBtn = modal.querySelector('#btn-direct-modal-dl');
   if (directDlBtn) {
     directDlBtn.addEventListener('click', () => {
@@ -86,29 +86,35 @@ export async function openPreviewModal(file) {
     triggerDirectDownload(file);
   });
 
-  // If binary archive or large file, skip downloading preview payload
-  if (isNonPreviewable) {
-    deleteBtn.addEventListener('click', async () => {
-      if (!confirm(`Permanently delete "${file.name}" from Hugging Face?`)) return;
-      deleteBtn.disabled = true;
-      deleteBtn.innerText = 'Deleting...';
-      try {
-        await deleteFileFromHF(state.accessToken, state.repoName, file.path);
-        showToast(`Deleted ${cleanName}`, 'success');
-        modal.remove();
-        state.setLoading(true);
-        const files = await fetchFileList(state.accessToken, state.repoName);
-        state.setFiles(files);
-      } catch (err) {
-        showToast(`Delete failed: ${err.message}`, 'error');
-        deleteBtn.disabled = false;
-        deleteBtn.innerText = '🗑️ Delete';
+  const handleDelete = () => {
+    showConfirmModal({
+      title: `Delete ${cleanName}?`,
+      message: `Permanently remove "${cleanName}" from your Hugging Face storage repository?`,
+      confirmText: 'Delete File',
+      isDanger: true,
+      onConfirm: async () => {
+        deleteBtn.disabled = true;
+        deleteBtn.innerText = 'Deleting...';
+        try {
+          await deleteFileFromHF(state.accessToken, state.repoName, file.path);
+          showToast(`Deleted ${cleanName}`, 'success');
+          modal.remove();
+          state.setLoading(true);
+          const files = await fetchFileList(state.accessToken, state.repoName);
+          state.setFiles(files);
+        } catch (err) {
+          showToast(`Delete failed: ${err.message}`, 'error');
+          deleteBtn.disabled = false;
+          deleteBtn.innerText = '🗑️ Delete';
+        }
       }
     });
-    return;
-  }
+  };
 
-  // Fetch payload for previewable files (images, text, code, media)
+  deleteBtn.addEventListener('click', handleDelete);
+
+  if (isNonPreviewable) return;
+
   try {
     const rawBuffer = await downloadFileFromHF(state.accessToken, state.repoName, file.path);
     let decryptedBuffer = null;
@@ -165,24 +171,6 @@ export async function openPreviewModal(file) {
       </div>
     `;
   }
-
-  deleteBtn.addEventListener('click', async () => {
-    if (!confirm(`Permanently delete "${file.name}" from Hugging Face?`)) return;
-    deleteBtn.disabled = true;
-    deleteBtn.innerText = 'Deleting...';
-    try {
-      await deleteFileFromHF(state.accessToken, state.repoName, file.path);
-      showToast(`Deleted ${cleanName}`, 'success');
-      modal.remove();
-      state.setLoading(true);
-      const files = await fetchFileList(state.accessToken, state.repoName);
-      state.setFiles(files);
-    } catch (err) {
-      showToast(`Delete failed: ${err.message}`, 'error');
-      deleteBtn.disabled = false;
-      deleteBtn.innerText = '🗑️ Delete';
-    }
-  });
 }
 
 function renderContent(container, buffer, category, filename) {

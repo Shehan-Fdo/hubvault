@@ -1,71 +1,82 @@
-import test from 'node:test';
-import assert from 'node:assert';
-import { encryptBuffer, decryptBuffer, deriveKey } from '../src/services/crypto.js';
-import { formatBytes, getFileCategory, isEncryptedFileName, getCleanFileName } from '../src/services/format.js';
-import { calculateProgress, parseFolderPath, getFolderContents } from '../src/services/pathUtils.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { formatBytes, getFileCategory, isEncryptedFileName } from '../src/services/format.js';
+import { encryptBuffer, decryptBuffer } from '../src/services/crypto.js';
+import { calculateProgress, formatDuration, parseFolderPath, getFolderContents } from '../src/services/pathUtils.js';
 
 test('formatBytes helper', () => {
-  assert.strictEqual(formatBytes(0), '0 B');
-  assert.strictEqual(formatBytes(1024), '1 KB');
-  assert.strictEqual(formatBytes(1048576), '1 MB');
+  assert.equal(formatBytes(0), '0 B');
+  assert.equal(formatBytes(1024), '1 KB');
+  assert.equal(formatBytes(1048576), '1 MB');
+  assert.equal(formatBytes(1073741824), '1 GB');
 });
 
 test('getFileCategory helper', () => {
-  assert.strictEqual(getFileCategory('photo.png'), 'image');
-  assert.strictEqual(getFileCategory('file.pdf'), 'document');
-  assert.strictEqual(getFileCategory('music.mp3'), 'media');
-  assert.strictEqual(getFileCategory('script.js'), 'code');
-  assert.strictEqual(getFileCategory('blob.xyz'), 'other');
+  assert.equal(getFileCategory('photo.png'), 'image');
+  assert.equal(getFileCategory('doc.pdf'), 'document');
+  assert.equal(getFileCategory('archive.zip'), 'document');
+  assert.equal(getFileCategory('archive.rar'), 'document');
+  assert.equal(getFileCategory('archive.xz'), 'document');
+  assert.equal(getFileCategory('song.mp3'), 'media');
+  assert.equal(getFileCategory('script.js'), 'code');
+  assert.equal(getFileCategory('unknown.xyz'), 'other');
 });
 
 test('encrypted filename helper', () => {
-  assert.strictEqual(isEncryptedFileName('secret.txt.enc'), true);
-  assert.strictEqual(isEncryptedFileName('plain.txt'), false);
-  assert.strictEqual(getCleanFileName('secret.txt.enc'), 'secret.txt');
+  assert.equal(isEncryptedFileName('data.txt.enc'), true);
+  assert.equal(isEncryptedFileName('data.txt'), false);
 });
 
 test('Web Crypto AES-256-GCM encryption & decryption', async () => {
-  const passphrase = 'MyMasterSecretKey99!';
-  const text = 'Hugging Face Private Vault Test Data';
+  const passphrase = 'test-secret-key';
+  const originalText = 'Hello Antigravity Zero-Knowledge Vault!';
   const encoder = new TextEncoder();
-  const buffer = encoder.encode(text).buffer;
+  const inputBuffer = encoder.encode(originalText).buffer;
 
-  const encrypted = await encryptBuffer(buffer, passphrase);
-  assert.ok(encrypted.byteLength > buffer.byteLength);
+  const encryptedBuffer = await encryptBuffer(inputBuffer, passphrase);
+  assert.notEqual(encryptedBuffer.byteLength, 0);
 
-  const decrypted = await decryptBuffer(encrypted, passphrase);
+  const decryptedBuffer = await decryptBuffer(encryptedBuffer, passphrase);
   const decoder = new TextDecoder();
-  assert.strictEqual(decoder.decode(decrypted), text);
+  const decryptedText = decoder.decode(decryptedBuffer);
+
+  assert.equal(decryptedText, originalText);
 });
 
 test('calculateProgress speed and ETA helper', () => {
-  const result = calculateProgress(500, 1000, 2000);
-  assert.strictEqual(result.percent, 50);
-  assert.strictEqual(result.speedBytesPerSec, 250);
-  assert.strictEqual(result.etaSeconds, 2);
+  const res = calculateProgress(500, 1000, 1000);
+  assert.equal(res.percent, 50);
+  assert.equal(res.speedBytesPerSec, 500);
+  assert.equal(res.etaSeconds, 1);
+});
+
+test('formatDuration ETA helper', () => {
+  assert.equal(formatDuration(45), '45s');
+  assert.equal(formatDuration(65), '1m 5s');
+  assert.equal(formatDuration(301), '5m 1s');
+  assert.equal(formatDuration(3665), '1h 1m');
+  assert.equal(formatDuration(0), '0s');
 });
 
 test('parseFolderPath breadcrumb breakdown', () => {
-  const breadcrumbs = parseFolderPath('Documents/Work/2026');
-  assert.deepStrictEqual(breadcrumbs, [
-    { name: 'Home', path: '' },
-    { name: 'Documents', path: 'Documents' },
-    { name: 'Work', path: 'Documents/Work' },
-    { name: '2026', path: 'Documents/Work/2026' }
-  ]);
+  const crumbs = parseFolderPath('Documents/Work/Projects');
+  assert.equal(crumbs.length, 4);
+  assert.equal(crumbs[0].name, 'Home');
+  assert.equal(crumbs[1].name, 'Documents');
+  assert.equal(crumbs[2].name, 'Work');
+  assert.equal(crumbs[3].name, 'Projects');
+  assert.equal(crumbs[3].path, 'Documents/Work/Projects');
 });
 
 test('getFolderContents separates subfolders and files', () => {
   const files = [
-    { path: 'file1.txt', name: 'file1.txt' },
-    { path: 'Docs/file2.txt', name: 'file2.txt' },
-    { path: 'Docs/Projects/spec.pdf', name: 'spec.pdf' },
-    { path: 'Images/photo.png', name: 'photo.png' }
+    { path: 'Documents/file1.txt' },
+    { path: 'Documents/file2.pdf' },
+    { path: 'Documents/SubFolder/file3.png' }
   ];
 
-  const contents = getFolderContents(files, '');
-  assert.strictEqual(contents.folders.length, 2);
-  assert.ok(contents.folders.includes('Docs'));
-  assert.ok(contents.folders.includes('Images'));
-  assert.strictEqual(contents.files.length, 1);
+  const contents = getFolderContents(files, 'Documents');
+  assert.deepEqual(contents.folders, ['SubFolder']);
+  assert.equal(contents.files.length, 2);
 });

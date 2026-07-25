@@ -1,13 +1,17 @@
 import { state } from '../services/state.js';
+import { getCleanFileName } from '../services/format.js';
 import { openPreviewModal } from './filePreview.js';
 import { deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
 import { showToast } from './toast.js';
+import { triggerDirectDownload } from './fileGrid.js';
+import { showConfirmModal } from './confirmModal.js';
 
 export function showContextMenu(x, y, file) {
-  hideContextMenu();
+  let menu = document.getElementById('context-menu');
+  if (menu) menu.remove();
 
-  const menu = document.createElement('div');
-  menu.id = 'file-context-menu';
+  menu = document.createElement('div');
+  menu.id = 'context-menu';
   menu.style.position = 'fixed';
   menu.style.left = `${x}px`;
   menu.style.top = `${y}px`;
@@ -17,80 +21,113 @@ export function showContextMenu(x, y, file) {
   menu.style.borderRadius = 'var(--radius-md)';
   menu.style.boxShadow = 'var(--shadow-popover)';
   menu.style.padding = '6px';
-  menu.style.minWidth = '180px';
-  menu.style.color = '#0F172A';
+  menu.style.minWidth = '170px';
+  menu.style.display = 'flex';
+  menu.style.flexDirection = 'column';
+  menu.style.gap = '2px';
 
+  const cleanName = getCleanFileName(file.name);
   const isStarred = state.starredPaths.has(file.path);
-  const hfUrl = `https://huggingface.co/datasets/${state.repoName}/blob/main/${file.path}`;
 
   menu.innerHTML = `
-    <div class="menu-item" id="ctx-preview" style="padding: 8px 12px; border-radius: var(--radius-sm); cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; transition: background 0.15s;">
-      <span>👁️</span> <span>Preview & Decrypt</span>
-    </div>
-    <div class="menu-item" id="ctx-star" style="padding: 8px 12px; border-radius: var(--radius-sm); cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; transition: background 0.15s;">
-      <span>${isStarred ? '⭐' : '☆'}</span> <span>${isStarred ? 'Remove Star' : 'Add to Starred'}</span>
-    </div>
-    <div class="menu-item" id="ctx-copy-link" style="padding: 8px 12px; border-radius: var(--radius-sm); cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; transition: background 0.15s;">
-      <span>🔗</span> <span>Copy HF File Link</span>
-    </div>
+    <button class="ctx-item" id="ctx-preview">🔍 Preview & Decrypt</button>
+    <button class="ctx-item" id="ctx-download">⬇️ Download File</button>
+    <button class="ctx-item" id="ctx-copy-link">🔗 Copy Direct HF Link</button>
+    <button class="ctx-item" id="ctx-star">${isStarred ? '⭐ Unstar Item' : '⭐ Star Item'}</button>
     <div style="height: 1px; background: var(--border-color); margin: 4px 0;"></div>
-    <div class="menu-item" id="ctx-delete" style="padding: 8px 12px; border-radius: var(--radius-sm); cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #DC2626; transition: background 0.15s;">
-      <span>🗑️</span> <span>Delete File</span>
-    </div>
+    <button class="ctx-item danger" id="ctx-delete">🗑️ Delete File</button>
   `;
 
-  document.body.appendChild(menu);
+  const style = document.createElement('style');
+  style.id = 'ctx-style';
+  style.innerHTML = `
+    .ctx-item {
+      background: transparent;
+      border: none;
+      padding: 8px 12px;
+      text-align: left;
+      font-size: 0.85rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctx-item:hover {
+      background: #F1F5F9;
+    }
+    .ctx-item.danger {
+      color: #DC2626;
+    }
+    .ctx-item.danger:hover {
+      background: #FEF2F2;
+    }
+  `;
+  if (!document.getElementById('ctx-style')) {
+    document.head.appendChild(style);
+  }
 
-  const rect = menu.getBoundingClientRect();
-  if (rect.right > window.innerWidth) menu.style.left = `${window.innerWidth - rect.width - 12}px`;
-  if (rect.bottom > window.innerHeight) menu.style.top = `${window.innerHeight - rect.height - 12}px`;
-
-  menu.querySelectorAll('.menu-item').forEach(item => {
-    item.addEventListener('mouseenter', () => item.style.background = '#F1F5F9');
-    item.addEventListener('mouseleave', () => item.style.background = 'transparent');
-  });
+  document.body.appendChild(modalAdjustment(menu, x, y));
 
   menu.querySelector('#ctx-preview').addEventListener('click', () => {
-    hideContextMenu();
+    menu.remove();
     openPreviewModal(file);
   });
 
+  menu.querySelector('#ctx-download').addEventListener('click', () => {
+    menu.remove();
+    triggerDirectDownload(file);
+  });
+
+  menu.querySelector('#ctx-copy-link').addEventListener('click', () => {
+    menu.remove();
+    const link = `https://huggingface.co/datasets/${state.repoName}/blob/main/${file.path}`;
+    navigator.clipboard.writeText(link);
+    showToast('Copied Hugging Face dataset link!', 'success');
+  });
+
   menu.querySelector('#ctx-star').addEventListener('click', () => {
-    hideContextMenu();
+    menu.remove();
     state.toggleStar(file.path);
-    showToast(isStarred ? 'Removed from Starred' : 'Added to Starred', 'info');
+    showToast(isStarred ? `Unstarred ${cleanName}` : `Starred ${cleanName}`, 'success');
   });
 
-  menu.querySelector('#ctx-copy-link').addEventListener('click', async () => {
-    hideContextMenu();
-    try {
-      await navigator.clipboard.writeText(hfUrl);
-      showToast('Hugging Face link copied to clipboard!', 'success');
-    } catch {
-      showToast('Failed to copy link', 'error');
+  menu.querySelector('#ctx-delete').addEventListener('click', () => {
+    menu.remove();
+    showConfirmModal({
+      title: `Delete ${cleanName}?`,
+      message: `Permanently remove "${cleanName}" from your Hugging Face storage repository?`,
+      confirmText: 'Delete File',
+      isDanger: true,
+      onConfirm: async () => {
+        state.setLoading(true);
+        try {
+          await deleteFileFromHF(state.accessToken, state.repoName, file.path);
+          showToast(`Deleted ${cleanName}`, 'success');
+          const files = await fetchFileList(state.accessToken, state.repoName);
+          state.setFiles(files);
+        } catch (err) {
+          showToast(`Delete failed: ${err.message}`, 'error');
+          state.setLoading(false);
+        }
+      }
+    });
+  });
+
+  const closeMenu = (e) => {
+    if (!menu.contains(e.target)) {
+      menu.remove();
+      document.removeEventListener('click', closeMenu);
     }
-  });
-
-  menu.querySelector('#ctx-delete').addEventListener('click', async () => {
-    hideContextMenu();
-    if (!confirm(`Delete "${file.name}" permanently?`)) return;
-    try {
-      await deleteFileFromHF(state.accessToken, state.repoName, file.path);
-      showToast(`Deleted ${file.name}`, 'success');
-      state.setLoading(true);
-      const files = await fetchFileList(state.accessToken, state.repoName);
-      state.setFiles(files);
-    } catch (err) {
-      showToast(`Delete failed: ${err.message}`, 'error');
-    }
-  });
-
-  setTimeout(() => {
-    document.addEventListener('click', hideContextMenu, { once: true });
-  }, 10);
+  };
+  setTimeout(() => document.addEventListener('click', closeMenu), 10);
 }
 
-export function hideContextMenu() {
-  const existing = document.getElementById('file-context-menu');
-  if (existing) existing.remove();
+function modalAdjustment(element, x, y) {
+  const winWidth = window.innerWidth;
+  const winHeight = window.innerHeight;
+  if (x + 180 > winWidth) element.style.left = `${winWidth - 190}px`;
+  if (y + 200 > winHeight) element.style.top = `${winHeight - 210}px`;
+  return element;
 }

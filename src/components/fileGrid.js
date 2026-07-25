@@ -6,6 +6,7 @@ import { openPreviewModal } from './filePreview.js';
 import { openUploadModal } from './uploadModal.js';
 import { openAuthModal } from './authModal.js';
 import { showContextMenu } from './contextMenu.js';
+import { showConfirmModal } from './confirmModal.js';
 import { downloadFileWithProgressHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
 import { showToast } from './toast.js';
 
@@ -165,8 +166,8 @@ export function renderFileGrid(container) {
       <div style="text-align: center; padding: 60px 20px; background: #FFFFFF; border-radius: var(--radius-lg); border: 1px dashed var(--border-color); box-shadow: var(--shadow-sm);">
         <div style="font-size: 3rem; margin-bottom: 12px;">📂</div>
         <h3 style="font-size: 1.2rem; margin-bottom: 6px;">Folder is Empty</h3>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">Upload personal files or create subfolders.</p>
-        <button class="btn btn-primary" id="btn-upload-empty">⚡ Upload File Here</button>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">Upload personal files/folders or create subfolders.</p>
+        <button class="btn btn-primary" id="btn-upload-empty">⚡ Upload File / Folder Here</button>
       </div>
     ` : `
       <div class="${state.viewMode === 'grid' ? 'file-grid' : 'compact-file-list'}" style="${state.viewMode === 'list' ? 'background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm);' : ''}">
@@ -343,22 +344,28 @@ export function renderFileGrid(container) {
     showToast('Toggled star for selected items', 'success');
   });
 
-  container.querySelector('#btn-bulk-delete')?.addEventListener('click', async () => {
+  container.querySelector('#btn-bulk-delete')?.addEventListener('click', () => {
     const selected = Array.from(state.selectedFilePaths);
-    if (!confirm(`Permanently delete ${selected.length} item(s) from Hugging Face?`)) return;
-
-    state.setLoading(true);
-    for (const filePath of selected) {
-      try {
-        await deleteFileFromHF(state.accessToken, state.repoName, filePath);
-      } catch (err) {
-        showToast(`Failed deleting ${filePath}: ${err.message}`, 'error');
+    showConfirmModal({
+      title: `Delete ${selected.length} Selected File(s)?`,
+      message: `Permanently remove ${selected.length} file(s) from your Hugging Face storage repository?`,
+      confirmText: 'Delete Selected',
+      isDanger: true,
+      onConfirm: async () => {
+        state.setLoading(true);
+        for (const filePath of selected) {
+          try {
+            await deleteFileFromHF(state.accessToken, state.repoName, filePath);
+          } catch (err) {
+            showToast(`Failed deleting ${filePath}: ${err.message}`, 'error');
+          }
+        }
+        showToast('Deleted selected files', 'success');
+        state.clearSelection();
+        const files = await fetchFileList(state.accessToken, state.repoName);
+        state.setFiles(files);
       }
-    }
-    showToast('Deleted selected files', 'success');
-    state.clearSelection();
-    const files = await fetchFileList(state.accessToken, state.repoName);
-    state.setFiles(files);
+    });
   });
 
   container.querySelector('#btn-clear-selection')?.addEventListener('click', () => {

@@ -1,5 +1,6 @@
 import { state } from '../services/state.js';
 import { formatBytes } from '../services/format.js';
+import { formatDuration } from '../services/pathUtils.js';
 
 export function renderUploadProgressTray() {
   let tray = document.getElementById('upload-progress-tray');
@@ -98,7 +99,7 @@ export function renderUploadProgressTray() {
                 ${task.status === 'in_progress' && !isDecrypting && !isCommitting ? `
                   <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-subtle); margin-top: 4px;">
                     <span>${formatBytes(task.speed || 0)}/s</span>
-                    <span>ETA: ${task.eta || 0}s</span>
+                    <span>ETA: ${formatDuration(task.eta || 0)}</span>
                   </div>
                 ` : ''}
               </div>

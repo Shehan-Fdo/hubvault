@@ -1,10 +1,13 @@
 export function formatBytes(bytes, decimals = 2) {
-  if (bytes === 0) return '0 B';
+  // FIX #4: Handle non-numeric, negative, or zero bytes safely without producing NaN undefined
+  if (typeof bytes !== 'number' || isNaN(bytes) || bytes <= 0) return '0 B';
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+  if (i < 0) return `${bytes} B`;
+  const safeIndex = Math.min(i, sizes.length - 1);
+  return parseFloat((bytes / Math.pow(k, safeIndex)).toFixed(dm)) + ' ' + sizes[safeIndex];
 }
 
 export function isEncryptedFileName(filename) {

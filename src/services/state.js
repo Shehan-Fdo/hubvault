@@ -3,8 +3,11 @@ import { getFileCategory } from './format.js';
 class AppState {
   constructor() {
     this.accessToken = localStorage.getItem('hf_access_token') || import.meta.env.VITE_HF_ACCESS_TOKEN || '';
-    this.repoName = localStorage.getItem('hf_repo_name') || import.meta.env.VITE_HF_REPO_NAME || '';
     
+    this.vaultMode = localStorage.getItem('vault_mode') || 'private'; // 'private' | 'public'
+    this.privateRepoName = localStorage.getItem('hf_private_repo_name') || import.meta.env.VITE_HF_REPO_NAME || 'ShehanKavindu/CloudStorage';
+    this.publicRepoName = localStorage.getItem('hf_public_repo_name') || 'ShehanKavindu/PublicStorage';
+
     const envPassphrase = import.meta.env.VITE_VAULT_PASSPHRASE || '';
     this.passphrase = sessionStorage.getItem('vault_passphrase') || envPassphrase;
     this.isVaultUnlocked = !!this.passphrase;
@@ -22,8 +25,14 @@ class AppState {
     this.viewMode = localStorage.getItem('view_mode') || 'grid';
     this.selectedFile = null;
 
-    const savedStarred = JSON.parse(localStorage.getItem('starred_files') || '[]');
-    this.starredPaths = new Set(savedStarred);
+    let savedStarred = [];
+    try {
+      // FIX #5: Wrap JSON.parse in try-catch to protect against corrupt localStorage data
+      savedStarred = JSON.parse(localStorage.getItem('starred_files') || '[]');
+    } catch {
+      savedStarred = [];
+    }
+    this.starredPaths = new Set(Array.isArray(savedStarred) ? savedStarred : []);
 
     this.selectedFilePaths = new Set();
 
@@ -31,6 +40,10 @@ class AppState {
     this.isUploadTrayMinimized = false;
 
     this.listeners = [];
+  }
+
+  get repoName() {
+    return this.vaultMode === 'public' ? this.publicRepoName : this.privateRepoName;
   }
 
   subscribe(listener) {
@@ -44,11 +57,21 @@ class AppState {
     this.listeners.forEach(listener => listener(this));
   }
 
-  setCredentials(token, repo) {
+  setCredentials(token, privateRepo, publicRepo) {
     this.accessToken = token;
-    this.repoName = repo;
+    this.privateRepoName = privateRepo || this.privateRepoName;
+    this.publicRepoName = publicRepo || this.publicRepoName;
     localStorage.setItem('hf_access_token', token);
-    localStorage.setItem('hf_repo_name', repo);
+    localStorage.setItem('hf_private_repo_name', this.privateRepoName);
+    localStorage.setItem('hf_public_repo_name', this.publicRepoName);
+    this.notify();
+  }
+
+  setVaultMode(mode) {
+    this.vaultMode = mode;
+    localStorage.setItem('vault_mode', mode);
+    this.currentPath = '';
+    this.selectedFilePaths.clear();
     this.notify();
   }
 
@@ -65,7 +88,7 @@ class AppState {
   }
 
   setFiles(files) {
-    this.files = files;
+    this.files = Array.isArray(files) ? files : [];
     this.loading = false;
     this.selectedFilePaths.clear();
     this.notify();
@@ -152,9 +175,14 @@ class AppState {
   }
 
   getFilteredFiles() {
+    if (!Array.isArray(this.files)) return [];
+
     return this.files.filter(file => {
-      const matchesSearch = file.name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-                            file.path.toLowerCase().includes(this.searchQuery.toLowerCase());
+      if (!file || typeof file.path !== 'string') return false;
+      const fileName = file.name || file.path.split('/').pop() || '';
+      
+      const query = (this.searchQuery || '').toLowerCase();
+      const matchesSearch = fileName.toLowerCase().includes(query) || file.path.toLowerCase().includes(query);
       if (!matchesSearch) return false;
 
       if (this.currentCategory === 'starred') {
@@ -163,7 +191,7 @@ class AppState {
 
       if (this.currentCategory === 'all') return true;
 
-      const category = getFileCategory(file.name);
+      const category = getFileCategory(fileName);
       return category === this.currentCategory;
     });
   }

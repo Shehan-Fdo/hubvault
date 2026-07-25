@@ -1,6 +1,6 @@
 import { listFiles, downloadFile, uploadFiles, uploadFilesWithProgress, deleteFile, createRepo } from '@huggingface/hub';
 
-export async function verifyTokenAndRepo(accessToken, repoName) {
+export async function verifyTokenAndRepo(accessToken, repoName, isPrivate = true) {
   if (!accessToken || !repoName) {
     throw new Error('Access Token and Repository Name are required.');
   }
@@ -20,7 +20,7 @@ export async function verifyTokenAndRepo(accessToken, repoName) {
         repo,
         credentials,
         accessToken,
-        private: true
+        private: isPrivate
       });
       return { success: true, created: true };
     } catch (createErr) {
@@ -54,6 +54,8 @@ export async function fetchFileList(accessToken, repoName) {
       }
     }
   } catch (err) {
+    // FIX #6: Log fetch error instead of swallowing completely
+    console.error('Failed to fetch file list from HF:', err);
     return [];
   }
 
@@ -123,64 +125,58 @@ export async function downloadFileFromHF(accessToken, repoName, filePath) {
   return await response.arrayBuffer();
 }
 
-export async function downloadFileWithProgressHF(accessToken, repoName, filePath, knownSize, onProgress) {
-  const repo = { type: 'dataset', name: repoName };
-  const credentials = { accessToken };
+export function downloadFileWithProgressHF(accessToken, repoName, filePath, knownSize, onProgress) {
+  return new Promise((resolve, reject) => {
+    if (typeof XMLHttpRequest === 'undefined') {
+      downloadFileFromHF(accessToken, repoName, filePath)
+        .then(buffer => {
+          if (onProgress) onProgress({ loaded: buffer.byteLength, total: buffer.byteLength, percent: 100 });
+          resolve(buffer);
+        })
+        .catch(reject);
+      return;
+    }
 
-  const response = await downloadFile({
-    repo,
-    credentials,
-    accessToken,
-    path: filePath
+    const xhr = new XMLHttpRequest();
+    const url = `https://huggingface.co/datasets/${repoName}/resolve/main/${encodeURIComponent(filePath)}`;
+
+    xhr.open('GET', url, true);
+    if (accessToken) {
+      xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    }
+    xhr.responseType = 'arraybuffer';
+
+    if (onProgress) {
+      onProgress({ loaded: 0, total: knownSize || 1, percent: 1 });
+    }
+
+    xhr.onprogress = (event) => {
+      const loaded = event.loaded;
+      const total = (event.lengthComputable && event.total) ? event.total : (knownSize || loaded);
+      const percent = total > 0 ? Math.min(99, Math.max(1, Math.round((loaded / total) * 100))) : 50;
+
+      if (onProgress) {
+        onProgress({ loaded, total, percent });
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        const buffer = xhr.response;
+        if (onProgress) {
+          onProgress({ loaded: buffer.byteLength, total: buffer.byteLength, percent: 100 });
+        }
+        resolve(buffer);
+      } else {
+        reject(new Error(`Download failed (HTTP ${xhr.status}): ${xhr.statusText || 'Access Denied'}`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error during file download'));
+    xhr.onabort = () => reject(new Error('File download aborted'));
+
+    xhr.send();
   });
-
-  if (!response || !response.ok) {
-    throw new Error(`Failed to download file: ${response ? response.statusText : 'Network error'}`);
-  }
-
-  const contentLength = response.headers.get('content-length');
-  let totalBytes = contentLength ? parseInt(contentLength, 10) : 0;
-  if (!totalBytes && knownSize) {
-    totalBytes = knownSize;
-  }
-
-  if (!response.body) {
-    const buffer = await response.arrayBuffer();
-    if (onProgress) {
-      onProgress({ loaded: buffer.byteLength, total: buffer.byteLength || knownSize, percent: 100 });
-    }
-    return buffer;
-  }
-
-  const reader = response.body.getReader();
-  const chunks = [];
-  let loadedBytes = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    chunks.push(value);
-    loadedBytes += value.byteLength;
-
-    if (onProgress) {
-      const activeTotal = totalBytes || loadedBytes;
-      onProgress({
-        loaded: loadedBytes,
-        total: activeTotal,
-        percent: activeTotal > 0 ? Math.min(100, Math.round((loadedBytes / activeTotal) * 100)) : 100
-      });
-    }
-  }
-
-  const concatenated = new Uint8Array(loadedBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    concatenated.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  return concatenated.buffer;
 }
 
 export async function deleteFileFromHF(accessToken, repoName, filePath) {

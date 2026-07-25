@@ -5,7 +5,87 @@ import { calculateProgress } from '../services/pathUtils.js';
 import { showToast } from './toast.js';
 import { openAuthModal } from './authModal.js';
 
-export function renderUploadModal() {
+export async function pickFolderWithFileSystemAccess() {
+  if (typeof window.showDirectoryPicker === 'function') {
+    try {
+      const dirHandle = await window.showDirectoryPicker();
+      const files = [];
+
+      async function readDir(handle, path = '') {
+        const currentPath = path ? `${path}/${handle.name}` : handle.name;
+        for await (const entry of handle.values()) {
+          if (entry.kind === 'file') {
+            const file = await entry.getFile();
+            Object.defineProperty(file, 'customRelativePath', {
+              value: `${currentPath}/${file.name}`,
+              writable: false
+            });
+            files.push(file);
+          } else if (entry.kind === 'directory') {
+            await readDir(entry, currentPath);
+          }
+        }
+      }
+
+      await readDir(dirHandle, '');
+      return files;
+    } catch (err) {
+      if (err.name === 'AbortError') return [];
+      throw err;
+    }
+  }
+  return null;
+}
+
+export async function getFilesFromDataTransfer(dataTransfer) {
+  const files = [];
+
+  const traverseEntry = (entry, path = '') => {
+    return new Promise((resolve) => {
+      if (entry.isFile) {
+        entry.file((file) => {
+          const relativePath = path ? `${path}/${file.name}` : file.name;
+          Object.defineProperty(file, 'customRelativePath', {
+            value: relativePath,
+            writable: false
+          });
+          files.push(file);
+          resolve();
+        });
+      } else if (entry.isDirectory) {
+        const dirReader = entry.createReader();
+        dirReader.readEntries(async (entries) => {
+          for (const childEntry of entries) {
+            await traverseEntry(childEntry, path ? `${path}/${entry.name}` : entry.name);
+          }
+          resolve();
+        });
+      } else {
+        resolve();
+      }
+    });
+  };
+
+  if (dataTransfer.items && dataTransfer.items.length > 0) {
+    const promises = [];
+    for (let i = 0; i < dataTransfer.items.length; i++) {
+      const item = dataTransfer.items[i];
+      const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+      if (entry) {
+        promises.push(traverseEntry(entry));
+      }
+    }
+    await Promise.all(promises);
+  } else if (dataTransfer.files && dataTransfer.files.length > 0) {
+    for (const f of dataTransfer.files) {
+      files.push(f);
+    }
+  }
+
+  return files;
+}
+
+export function renderUploadModal(initialFiles = []) {
   const existing = document.getElementById('upload-modal');
   if (existing) existing.remove();
 
@@ -18,7 +98,7 @@ export function renderUploadModal() {
   modal.innerHTML = `
     <div class="modal-card">
       <div class="modal-header">
-        <h2 class="modal-title">⚡ Upload File to Personal Storage</h2>
+        <h2 class="modal-title">⚡ Upload Files or Folders</h2>
         <button class="icon-btn" id="btn-close-upload">✕</button>
       </div>
 
@@ -37,12 +117,16 @@ export function renderUploadModal() {
 
         <div class="dropzone" id="dropzone" style="margin-top: 16px;">
           <input type="file" id="file-input" multiple style="display: none;" />
+          <input type="file" id="folder-input" webkitdirectory directory multiple style="display: none;" />
           <div style="font-size: 2.5rem; margin-bottom: 8px;">📤</div>
-          <div style="font-weight: 600; font-size: 1rem;">Drag & Drop files here</div>
-          <div style="font-size: 0.8rem; color: var(--text-subtle); margin-top: 4px;">or click to select local files</div>
+          <div style="font-weight: 600; font-size: 1rem;">Drag & Drop files or folders here</div>
+          <div style="display: flex; justify-content: center; gap: 10px; margin-top: 12px;">
+            <button type="button" class="btn btn-secondary" id="btn-pick-files" style="padding: 6px 12px; font-size: 0.82rem;">📄 Choose Files</button>
+            <button type="button" class="btn btn-secondary" id="btn-pick-folder" style="padding: 6px 12px; font-size: 0.82rem;">📁 Choose Folder</button>
+          </div>
         </div>
 
-        <div id="file-queue-list" style="margin-top: 16px; max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;"></div>
+        <div id="file-queue-list" style="margin-top: 16px; max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;"></div>
 
         <div style="margin-top: 24px; display: flex; gap: 12px; justify-content: flex-end;">
           <button type="button" class="btn btn-secondary" id="btn-cancel-upload">Cancel</button>
@@ -56,20 +140,27 @@ export function renderUploadModal() {
 
   const dropzone = modal.querySelector('#dropzone');
   const fileInput = modal.querySelector('#file-input');
+  const folderInput = modal.querySelector('#folder-input');
   const queueList = modal.querySelector('#file-queue-list');
   const uploadBtn = modal.querySelector('#btn-start-upload');
   const closeBtn = modal.querySelector('#btn-close-upload');
   const cancelBtn = modal.querySelector('#btn-cancel-upload');
 
-  let selectedFiles = [];
+  // FIX #1: Initialize selectedFiles with passed initialFiles for global drag-and-drop support
+  let selectedFiles = Array.isArray(initialFiles) ? [...initialFiles] : [];
 
   const updateQueueUI = () => {
-    queueList.innerHTML = selectedFiles.map((f, i) => `
-      <div style="display: flex; align-items: center; justify-content: space-between; background: #F8FAFC; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid var(--border-color);">
-        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px;">${f.name}</span>
-        <button type="button" class="icon-btn remove-file" data-index="${i}" style="width: 24px; height: 24px;">✕</button>
-      </div>
-    `).join('');
+    queueList.innerHTML = selectedFiles.map((f, i) => {
+      const displayRelPath = f.customRelativePath || f.webkitRelativePath || f.name;
+      return `
+        <div style="display: flex; align-items: center; justify-content: space-between; background: #F8FAFC; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid var(--border-color);">
+          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px;" title="${displayRelPath}">
+            ${displayRelPath.includes('/') ? '📁 ' : '📄 '}${displayRelPath}
+          </span>
+          <button type="button" class="icon-btn remove-file" data-index="${i}" style="width: 24px; height: 24px;">✕</button>
+        </div>
+      `;
+    }).join('');
 
     uploadBtn.disabled = selectedFiles.length === 0;
 
@@ -82,9 +173,25 @@ export function renderUploadModal() {
     });
   };
 
-  dropzone.addEventListener('click', () => fileInput.click());
+  modal.querySelector('#btn-pick-files').addEventListener('click', () => fileInput.click());
+
+  modal.querySelector('#btn-pick-folder').addEventListener('click', async () => {
+    const fsFiles = await pickFolderWithFileSystemAccess();
+    if (fsFiles && fsFiles.length > 0) {
+      selectedFiles = [...selectedFiles, ...fsFiles];
+      updateQueueUI();
+    } else if (fsFiles === null) {
+      // Fallback for browsers without File System Access API
+      folderInput.click();
+    }
+  });
 
   fileInput.addEventListener('change', (e) => {
+    selectedFiles = [...selectedFiles, ...Array.from(e.target.files)];
+    updateQueueUI();
+  });
+
+  folderInput.addEventListener('change', (e) => {
     selectedFiles = [...selectedFiles, ...Array.from(e.target.files)];
     updateQueueUI();
   });
@@ -96,11 +203,12 @@ export function renderUploadModal() {
 
   dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
 
-  dropzone.addEventListener('drop', (e) => {
+  dropzone.addEventListener('drop', async (e) => {
     e.preventDefault();
     dropzone.classList.remove('dragover');
-    if (e.dataTransfer.files.length) {
-      selectedFiles = [...selectedFiles, ...Array.from(e.dataTransfer.files)];
+    const droppedFiles = await getFilesFromDataTransfer(e.dataTransfer);
+    if (droppedFiles.length) {
+      selectedFiles = [...selectedFiles, ...droppedFiles];
       updateQueueUI();
     }
   });
@@ -132,17 +240,18 @@ export function renderUploadModal() {
     for (const file of filesToUpload) {
       const taskId = `ul_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
       
-      let targetFileName = file.name;
+      const relPath = file.customRelativePath || file.webkitRelativePath || file.name;
+      let targetPath = relPath;
       if (shouldEncrypt) {
-        targetFileName += '.enc';
+        targetPath += '.enc';
       }
 
-      const fullPath = state.currentPath ? `${state.currentPath}/${targetFileName}` : targetFileName;
+      const fullPath = state.currentPath ? `${state.currentPath}/${targetPath}` : targetPath;
 
       state.addTransferTask({
         id: taskId,
         type: 'upload',
-        name: file.name,
+        name: relPath.split('/').pop(),
         size: file.size,
         loaded: 0,
         total: file.size,
@@ -203,14 +312,13 @@ export function renderUploadModal() {
       }
     }
 
-    const files = await fetchFileList(state.accessToken, state.repoName);
-    state.setFiles(files);
-    showToast('Batch upload finished!', 'success');
-  });
+  if (selectedFiles.length > 0) {
+    updateQueueUI();
+  }
 }
 
-export function openUploadModal() {
-  renderUploadModal();
+export function openUploadModal(initialFiles = []) {
+  renderUploadModal(initialFiles);
   const modal = document.getElementById('upload-modal');
   if (modal) modal.classList.add('open');
 }
@@ -234,7 +342,7 @@ export function initGlobalDragAndDrop() {
     overlay.style.color = 'var(--text-main)';
     overlay.innerHTML = `
       <div style="font-size: 5rem; margin-bottom: 16px;">📥</div>
-      <h1 style="font-family: var(--font-heading); font-size: 2rem; color: var(--text-main);">Drop files to upload to Personal Vault</h1>
+      <h1 style="font-family: var(--font-heading); font-size: 2rem; color: var(--text-main);">Drop files or folders to upload</h1>
       <p style="color: var(--text-muted); margin-top: 8px;">Upload to ${state.currentPath ? state.currentPath : 'Home (Root)'}</p>
     `;
     document.body.appendChild(overlay);
@@ -259,22 +367,15 @@ export function initGlobalDragAndDrop() {
     e.preventDefault();
   });
 
-  window.addEventListener('drop', (e) => {
+  window.addEventListener('drop', async (e) => {
     e.preventDefault();
     dragCounter = 0;
     overlay.style.display = 'none';
 
-    if (e.dataTransfer.files.length) {
-      openUploadModal();
-      const modalFileInput = document.getElementById('file-input');
-      if (modalFileInput) {
-        const dt = new DataTransfer();
-        for (const file of e.dataTransfer.files) {
-          dt.items.add(file);
-        }
-        modalFileInput.files = dt.files;
-        modalFileInput.dispatchEvent(new Event('change'));
-      }
+    const droppedFiles = await getFilesFromDataTransfer(e.dataTransfer);
+    if (droppedFiles.length) {
+      // FIX #1: Pass droppedFiles directly to openUploadModal so selectedFiles state is retained
+      openUploadModal(droppedFiles);
     }
   });
 }

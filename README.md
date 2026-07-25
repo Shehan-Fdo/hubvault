@@ -14,14 +14,21 @@ A modern, high-performance personal cloud storage web application powered by pri
 - **🔐 Zero-Knowledge End-to-End Encryption**:
   - Files encrypted in browser with AES-256-GCM using Web Crypto API (`crypto.subtle`).
   - Key derived via PBKDF2 with SHA-256 (100,000 iterations).
-  - Hugging Face servers only store encrypted binary payloads (`.enc`). Passphrase never leaves local client memory/session.
+  - Hugging Face servers only store encrypted binary payloads (`.enc`). Passphrase never leaves local client memory.
+- **📊 Real-time Upload Progress Tray**:
+  - Floating bottom-right tray showing live upload percentage, transfer speed (KB/s, MB/s), remaining ETA time per file and batch progress bar.
+- **📁 Folder Navigation & Hierarchy**:
+  - Create nested directories and navigate via path breadcrumbs (`Home / Documents / Work`).
+- **📥 Global Drag-and-Drop**:
+  - Drag files anywhere over the window to activate full-viewport drop overlay.
 - **🖼️ Rich File Explorer & Previews**:
   - On-the-fly decryption preview for images, audio/video playback, text/code syntax highlight.
-  - Category filters (Photos, Documents, Media, Code, Other).
-  - Search & filter files dynamically.
-  - Grid & List view options.
-- **📤 Drag & Drop Upload**: Multi-file dropzone with toggle for client-side encryption.
-- **✨ Sleek Dark UI**: Glassmorphism design system built with Vanilla CSS.
+  - Right-click context menu (Preview, Download, Copy Hugging Face link, Star, Delete).
+  - Multi-select checkboxes for bulk operations (Bulk Delete, Bulk Star).
+  - Storage analytics breakdown in sidebar (Images %, Docs %, Media %, Code %).
+  - Starred/Favorite files filter category.
+- **⚙️ Environment Configuration**:
+  - Auto-login support via `.env` file (`VITE_HF_ACCESS_TOKEN`, `VITE_HF_REPO_NAME`, `VITE_VAULT_PASSPHRASE`).
 
 ---
 
@@ -31,7 +38,7 @@ A modern, high-performance personal cloud storage web application powered by pri
 - **Bundler**: Vite
 - **Storage SDK**: `@huggingface/hub`
 - **Crypto**: Web Crypto API (`crypto.subtle`)
-- **Testing**: Vitest
+- **Testing**: Node Test Runner
 
 ---
 
@@ -42,7 +49,7 @@ A modern, high-performance personal cloud storage web application powered by pri
 - Node.js (v18 or higher)
 - Hugging Face account with a **User Access Token** (Write permission enabled).
 
-### Installation
+### Installation & Execution
 
 1. Install project dependencies:
    ```bash
@@ -63,13 +70,3 @@ A modern, high-performance personal cloud storage web application powered by pri
    ```bash
    npm run build
    ```
-
----
-
-## Usage Guide
-
-1. Open the application in your web browser (typically `http://localhost:5173`).
-2. Enter your **Hugging Face Access Token** (`hf_...`) with write permissions.
-3. Enter your target dataset repository name (e.g., `username/personal-storage`). If the repository does not exist, the app will automatically create a private dataset repository for you.
-4. Enter your secret **Master Vault Passphrase**.
-5. Upload, download, preview, and manage your personal files with complete zero-knowledge privacy.

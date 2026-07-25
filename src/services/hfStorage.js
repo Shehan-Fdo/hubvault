@@ -1,4 +1,4 @@
-import { listFiles, downloadFile, uploadFiles, deleteFile, createRepo } from '@huggingface/hub';
+import { listFiles, downloadFile, uploadFiles, uploadFilesWithProgress, deleteFile, createRepo } from '@huggingface/hub';
 
 export async function verifyTokenAndRepo(accessToken, repoName) {
   if (!accessToken || !repoName) {
@@ -56,7 +56,6 @@ export async function fetchFileList(accessToken, repoName) {
       }
     }
   } catch (err) {
-    // Empty dataset repository returns 404 or empty list
     return [];
   }
 
@@ -71,14 +70,42 @@ export async function uploadFileToHF(accessToken, repoName, filePath, contentBlo
     repo,
     credentials,
     accessToken,
-    files: [
-      {
-        path: filePath,
-        content: contentBlob
-      }
-    ],
+    files: [{ path: filePath, content: contentBlob }],
     commitTitle: `Upload ${filePath} via Personal Storage`
   });
+}
+
+export async function uploadFileWithProgressHF(accessToken, repoName, filePath, contentBlob, onProgress) {
+  const repo = { type: 'dataset', name: repoName };
+  const credentials = { accessToken };
+
+  try {
+    for await (const event of uploadFilesWithProgress({
+      repo,
+      credentials,
+      accessToken,
+      files: [
+        {
+          path: filePath,
+          content: contentBlob
+        }
+      ],
+      commitTitle: `Upload ${filePath} via Personal Storage`
+    })) {
+      if (onProgress) {
+        onProgress(event);
+      }
+    }
+  } catch (err) {
+    // Fallback to standard uploadFiles if progress iterator fails
+    await uploadFiles({
+      repo,
+      credentials,
+      accessToken,
+      files: [{ path: filePath, content: contentBlob }],
+      commitTitle: `Upload ${filePath} via Personal Storage`
+    });
+  }
 }
 
 export async function downloadFileFromHF(accessToken, repoName, filePath) {

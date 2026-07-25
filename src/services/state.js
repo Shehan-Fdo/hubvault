@@ -14,11 +14,22 @@ class AppState {
     this.loading = false;
     this.error = null;
 
-    this.currentCategory = 'all';
+    this.currentCategory = 'all'; // 'all' | 'image' | 'document' | 'media' | 'code' | 'starred' | 'other'
+    this.currentPath = ''; // folder path
     this.searchQuery = '';
     this.viewMode = localStorage.getItem('view_mode') || 'grid';
     this.selectedFile = null;
-    this.isUploading = false;
+
+    // Starred files
+    const savedStarred = JSON.parse(localStorage.getItem('starred_files') || '[]');
+    this.starredPaths = new Set(savedStarred);
+
+    // Multi-selection for bulk operations
+    this.selectedFilePaths = new Set();
+
+    // Real-time Upload Progress Queue
+    this.uploadQueue = [];
+    this.isUploadTrayMinimized = false;
 
     this.listeners = [];
   }
@@ -57,11 +68,19 @@ class AppState {
   setFiles(files) {
     this.files = files;
     this.loading = false;
+    this.selectedFilePaths.clear();
     this.notify();
   }
 
   setCategory(category) {
     this.currentCategory = category;
+    this.selectedFilePaths.clear();
+    this.notify();
+  }
+
+  setPath(path) {
+    this.currentPath = path;
+    this.selectedFilePaths.clear();
     this.notify();
   }
 
@@ -76,8 +95,56 @@ class AppState {
     this.notify();
   }
 
-  setSelectedFile(file) {
-    this.selectedFile = file;
+  toggleStar(filePath) {
+    if (this.starredPaths.has(filePath)) {
+      this.starredPaths.delete(filePath);
+    } else {
+      this.starredPaths.add(filePath);
+    }
+    localStorage.setItem('starred_files', JSON.stringify(Array.from(this.starredPaths)));
+    this.notify();
+  }
+
+  toggleFileSelection(filePath) {
+    if (this.selectedFilePaths.has(filePath)) {
+      this.selectedFilePaths.delete(filePath);
+    } else {
+      this.selectedFilePaths.add(filePath);
+    }
+    this.notify();
+  }
+
+  clearSelection() {
+    this.selectedFilePaths.clear();
+    this.notify();
+  }
+
+  selectAllCurrent(filePaths) {
+    filePaths.forEach(p => this.selectedFilePaths.add(p));
+    this.notify();
+  }
+
+  // Upload Progress Management
+  addUploadTask(task) {
+    this.uploadQueue.push(task);
+    this.notify();
+  }
+
+  updateUploadTask(id, updates) {
+    const task = this.uploadQueue.find(t => t.id === id);
+    if (task) {
+      Object.assign(task, updates);
+      this.notify();
+    }
+  }
+
+  toggleUploadTrayMinimized() {
+    this.isUploadTrayMinimized = !this.isUploadTrayMinimized;
+    this.notify();
+  }
+
+  clearCompletedUploads() {
+    this.uploadQueue = this.uploadQueue.filter(t => t.status === 'uploading');
     this.notify();
   }
 
@@ -86,19 +153,18 @@ class AppState {
     this.notify();
   }
 
-  setError(err) {
-    this.error = err;
-    this.notify();
-  }
-
   getFilteredFiles() {
     return this.files.filter(file => {
-      const matchesSearch = file.name.toLowerCase().includes(this.searchQuery.toLowerCase());
+      const matchesSearch = file.name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
+                            file.path.toLowerCase().includes(this.searchQuery.toLowerCase());
       if (!matchesSearch) return false;
+
+      if (this.currentCategory === 'starred') {
+        return this.starredPaths.has(file.path);
+      }
 
       if (this.currentCategory === 'all') return true;
 
-      // Import formatting category checker dynamically or match string
       const name = file.name.endsWith('.enc') ? file.name.slice(0, -4) : file.name;
       const ext = name.split('.').pop().toLowerCase();
       

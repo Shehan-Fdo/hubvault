@@ -1,0 +1,95 @@
+import { state } from '../services/state.js';
+import { formatBytes } from '../services/format.js';
+
+export function renderUploadProgressTray() {
+  let tray = document.getElementById('upload-progress-tray');
+  
+  if (state.uploadQueue.length === 0) {
+    if (tray) tray.remove();
+    return;
+  }
+
+  if (!tray) {
+    tray = document.createElement('div');
+    tray.id = 'upload-progress-tray';
+    tray.style.position = 'fixed';
+    tray.style.bottom = '24px';
+    tray.style.right = '24px';
+    tray.style.width = '360px';
+    tray.style.zIndex = '150';
+    document.body.appendChild(tray);
+  }
+
+  const activeUploads = state.uploadQueue.filter(t => t.status === 'uploading');
+  const completedUploads = state.uploadQueue.filter(t => t.status === 'completed');
+  const totalTasks = state.uploadQueue.length;
+
+  const totalLoaded = state.uploadQueue.reduce((acc, t) => acc + (t.loaded || 0), 0);
+  const totalSize = state.uploadQueue.reduce((acc, t) => acc + (t.total || 0), 0);
+  const overallPercent = totalSize > 0 ? Math.min(100, Math.round((totalLoaded / totalSize) * 100)) : 0;
+
+  tray.innerHTML = `
+    <div style="background: rgba(18, 24, 38, 0.95); border: 1px solid var(--border-color-glow); border-radius: var(--radius-md); box-shadow: var(--shadow-card); backdrop-filter: blur(12px); overflow: hidden; transition: all 0.3s ease;">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(15, 23, 42, 0.8); border-bottom: 1px solid var(--border-color); cursor: pointer;" id="tray-header">
+        <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.9rem;">
+          <span>${activeUploads.length > 0 ? '⚡ Uploading files...' : '✓ Uploads finished'}</span>
+          <span style="font-size: 0.75rem; color: var(--text-subtle);">(${completedUploads.length}/${totalTasks})</span>
+        </div>
+        <div style="display: flex; gap: 6px;">
+          <button class="icon-btn" id="btn-minimize-tray" style="width: 24px; height: 24px; font-size: 0.8rem;">
+            ${state.isUploadTrayMinimized ? '▲' : '▼'}
+          </button>
+          <button class="icon-btn" id="btn-clear-tray" style="width: 24px; height: 24px; font-size: 0.8rem;">✕</button>
+        </div>
+      </div>
+
+      ${!state.isUploadTrayMinimized ? `
+        <div style="padding: 12px 16px; max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 2px;">
+            <span>Overall Batch Progress</span>
+            <span>${overallPercent}% (${formatBytes(totalLoaded)} / ${formatBytes(totalSize)})</span>
+          </div>
+
+          <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: var(--radius-full); overflow: hidden; margin-bottom: 8px;">
+            <div style="height: 100%; width: ${overallPercent}%; background: linear-gradient(90deg, var(--accent-primary), var(--accent-cyan)); transition: width 0.2s ease;"></div>
+          </div>
+
+          ${state.uploadQueue.map(task => `
+            <div style="font-size: 0.8rem; background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+              <div style="display: flex; justify-content: space-between; font-weight: 500; margin-bottom: 4px;">
+                <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${task.name}</span>
+                <span style="color: ${task.status === 'completed' ? 'var(--accent-emerald)' : 'var(--accent-cyan)'}; font-weight: 600;">
+                  ${task.status === 'completed' ? 'Done ✓' : `${task.percent}%`}
+                </span>
+              </div>
+
+              <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.08); border-radius: var(--radius-full); overflow: hidden;">
+                <div style="height: 100%; width: ${task.percent}%; background: ${task.status === 'completed' ? 'var(--accent-emerald)' : 'var(--accent-primary)'}; transition: width 0.2s ease;"></div>
+              </div>
+
+              ${task.status === 'uploading' ? `
+                <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-subtle); margin-top: 4px;">
+                  <span>${formatBytes(task.speed || 0)}/s</span>
+                  <span>ETA: ${task.eta || 0}s</span>
+                </div>
+              ` : ''}
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+
+  tray.querySelector('#tray-header').addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    state.toggleUploadTrayMinimized();
+  });
+
+  tray.querySelector('#btn-minimize-tray').addEventListener('click', () => {
+    state.toggleUploadTrayMinimized();
+  });
+
+  tray.querySelector('#btn-clear-tray').addEventListener('click', () => {
+    state.clearCompletedUploads();
+  });
+}

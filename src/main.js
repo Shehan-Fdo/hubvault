@@ -3,6 +3,8 @@ import { fetchFileList } from './services/hfStorage.js';
 import { renderNavbar } from './components/navbar.js';
 import { renderSidebar } from './components/sidebar.js';
 import { renderFileGrid } from './components/fileGrid.js';
+import { renderUploadProgressTray } from './components/uploadProgressTray.js';
+import { initGlobalDragAndDrop } from './components/uploadModal.js';
 import { openAuthModal } from './components/authModal.js';
 import { showToast } from './components/toast.js';
 
@@ -15,6 +17,7 @@ function initApp() {
     renderSidebar(sidebarContainer);
     renderNavbar(navbarContainer);
     renderFileGrid(mainContent);
+    renderUploadProgressTray();
   };
 
   // Subscribe state changes to re-render UI
@@ -22,10 +25,13 @@ function initApp() {
     renderAll();
   });
 
+  // Global viewport drag-and-drop overlay
+  initGlobalDragAndDrop();
+
   // Initial render
   renderAll();
 
-  // If credentials already exist, load initial files
+  // Load files if credentials present
   if (state.accessToken && state.repoName) {
     state.setLoading(true);
     fetchFileList(state.accessToken, state.repoName)
@@ -37,7 +43,6 @@ function initApp() {
         state.setLoading(false);
       });
   } else {
-    // Open auth setup modal on first launch
     openAuthModal();
   }
 }

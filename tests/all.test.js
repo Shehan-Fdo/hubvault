@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { encryptBuffer, decryptBuffer, deriveKey } from '../src/services/crypto.js';
 import { formatBytes, getFileCategory, isEncryptedFileName, getCleanFileName } from '../src/services/format.js';
+import { calculateProgress, parseFolderPath, getFolderContents } from '../src/services/pathUtils.js';
 
 test('formatBytes helper', () => {
   assert.strictEqual(formatBytes(0), '0 B');
@@ -35,4 +36,36 @@ test('Web Crypto AES-256-GCM encryption & decryption', async () => {
   const decrypted = await decryptBuffer(encrypted, passphrase);
   const decoder = new TextDecoder();
   assert.strictEqual(decoder.decode(decrypted), text);
+});
+
+test('calculateProgress speed and ETA helper', () => {
+  const result = calculateProgress(500, 1000, 2000);
+  assert.strictEqual(result.percent, 50);
+  assert.strictEqual(result.speedBytesPerSec, 250);
+  assert.strictEqual(result.etaSeconds, 2);
+});
+
+test('parseFolderPath breadcrumb breakdown', () => {
+  const breadcrumbs = parseFolderPath('Documents/Work/2026');
+  assert.deepStrictEqual(breadcrumbs, [
+    { name: 'Home', path: '' },
+    { name: 'Documents', path: 'Documents' },
+    { name: 'Work', path: 'Documents/Work' },
+    { name: '2026', path: 'Documents/Work/2026' }
+  ]);
+});
+
+test('getFolderContents separates subfolders and files', () => {
+  const files = [
+    { path: 'file1.txt', name: 'file1.txt' },
+    { path: 'Docs/file2.txt', name: 'file2.txt' },
+    { path: 'Docs/Projects/spec.pdf', name: 'spec.pdf' },
+    { path: 'Images/photo.png', name: 'photo.png' }
+  ];
+
+  const contents = getFolderContents(files, '');
+  assert.strictEqual(contents.folders.length, 2);
+  assert.ok(contents.folders.includes('Docs'));
+  assert.ok(contents.folders.includes('Images'));
+  assert.strictEqual(contents.files.length, 1);
 });

@@ -6,27 +6,27 @@ export async function verifyTokenAndRepo(accessToken, repoName) {
   }
 
   const repo = { type: 'dataset', name: repoName };
+  const credentials = { accessToken };
 
   // 1. Try listing files from existing repo
   try {
     const files = [];
-    for await (const file of listFiles({ repo, accessToken, limit: 1 })) {
+    for await (const file of listFiles({ repo, credentials, accessToken, limit: 1 })) {
       files.push(file);
     }
     return { success: true, created: false };
   } catch (err) {
-    // 2. If listFiles fails (repo missing, empty, or HF returned 401/404 for non-existent dataset),
-    // attempt to create the private dataset repository
+    // 2. If repo missing or listing failed, attempt auto-creating private dataset repository
     try {
       await createRepo({
         repo,
+        credentials,
         accessToken,
         private: true
       });
       return { success: true, created: true };
     } catch (createErr) {
       const createMsg = createErr.message || '';
-      // If createRepo says already exists, then access token or permissions are wrong
       if (createMsg.includes('already exists') || createMsg.includes('409')) {
         return { success: true, created: false };
       }
@@ -40,10 +40,11 @@ export async function verifyTokenAndRepo(accessToken, repoName) {
 
 export async function fetchFileList(accessToken, repoName) {
   const repo = { type: 'dataset', name: repoName };
+  const credentials = { accessToken };
   const fileList = [];
 
   try {
-    for await (const entry of listFiles({ repo, accessToken, recursive: true })) {
+    for await (const entry of listFiles({ repo, credentials, accessToken, recursive: true })) {
       if (entry.type === 'file' && !entry.path.startsWith('.git')) {
         fileList.push({
           path: entry.path,
@@ -55,7 +56,7 @@ export async function fetchFileList(accessToken, repoName) {
       }
     }
   } catch (err) {
-    // If repository is newly created or empty, return empty list
+    // Empty dataset repository returns 404 or empty list
     return [];
   }
 
@@ -64,9 +65,11 @@ export async function fetchFileList(accessToken, repoName) {
 
 export async function uploadFileToHF(accessToken, repoName, filePath, contentBlob) {
   const repo = { type: 'dataset', name: repoName };
+  const credentials = { accessToken };
 
   await uploadFiles({
     repo,
+    credentials,
     accessToken,
     files: [
       {
@@ -80,11 +83,13 @@ export async function uploadFileToHF(accessToken, repoName, filePath, contentBlo
 
 export async function downloadFileFromHF(accessToken, repoName, filePath) {
   const repo = { type: 'dataset', name: repoName };
+  const credentials = { accessToken };
 
   const response = await downloadFile({
     repo,
-    path: filePath,
-    accessToken
+    credentials,
+    accessToken,
+    path: filePath
   });
 
   if (!response || !response.ok) {
@@ -96,11 +101,13 @@ export async function downloadFileFromHF(accessToken, repoName, filePath) {
 
 export async function deleteFileFromHF(accessToken, repoName, filePath) {
   const repo = { type: 'dataset', name: repoName };
+  const credentials = { accessToken };
 
   await deleteFile({
     repo,
-    path: filePath,
+    credentials,
     accessToken,
+    path: filePath,
     commitTitle: `Delete ${filePath} via Personal Storage`
   });
 }

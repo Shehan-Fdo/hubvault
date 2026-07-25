@@ -24,7 +24,7 @@ export function getFileCategory(filename) {
   const ext = clean.substring(clean.lastIndexOf('.') + 1);
 
   const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico'];
-  const docExts = ['pdf', 'doc', 'docx', 'txt', 'md', 'csv', 'xlsx', 'pptx', 'json', 'log'];
+  const docExts = ['pdf', 'doc', 'docx', 'txt', 'md', 'csv', 'xlsx', 'pptx', 'json', 'log', 'zip', 'rar', '7z', 'tar', 'gz', 'xz', 'iso', 'dmg'];
   const mediaExts = ['mp3', 'wav', 'ogg', 'flac', 'mp4', 'webm', 'mkv', 'mov', 'avi'];
   const codeExts = ['js', 'ts', 'jsx', 'tsx', 'html', 'css', 'py', 'java', 'cpp', 'c', 'go', 'rs', 'php', 'rb', 'sh', 'sql', 'yaml', 'yml'];
 

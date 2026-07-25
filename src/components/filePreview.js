@@ -1,8 +1,7 @@
 import { state } from '../services/state.js';
 import { isEncryptedFileName, getCleanFileName, getFileCategory, formatBytes } from '../services/format.js';
 import { decryptBuffer } from '../services/crypto.js';
-import { downloadFileWithProgressHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
-import { calculateProgress } from '../services/pathUtils.js';
+import { downloadFileFromHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
 import { showToast } from './toast.js';
 import { openAuthModal } from './authModal.js';
 
@@ -28,7 +27,7 @@ export async function openPreviewModal(file) {
         <button class="icon-btn" id="btn-close-preview">✕</button>
       </div>
 
-      <div id="preview-body" style="min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F8FAFC; border-radius: var(--radius-md); border: 1px solid var(--border-color); padding: 20px; overflow: hidden; margin-bottom: 20px;">
+      <div id="preview-body" style="min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F8FAFC; border-radius: var(--radius-md); border: 1px solid var(--border-color); padding: 20px; overflow: hidden; margin-bottom: 20px;">
         <div style="animation: spin 1s linear infinite; font-size: 2rem;">⌛</div>
         <div style="color: var(--text-muted); margin-top: 8px;">Fetching file from Hugging Face...</div>
       </div>
@@ -57,29 +56,8 @@ export async function openPreviewModal(file) {
   let rawBuffer = null;
   let decryptedBuffer = null;
 
-  const taskId = `dl_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-  const startTime = Date.now();
-
   try {
-    rawBuffer = await downloadFileWithProgressHF(
-      state.accessToken,
-      state.repoName,
-      file.path,
-      (progress) => {
-        const loaded = progress.loaded;
-        const total = progress.total || file.size;
-        const elapsed = Math.max(1, Date.now() - startTime);
-        const metrics = calculateProgress(loaded, total, elapsed);
-
-        state.updateTransferTask(taskId, {
-          loaded,
-          total,
-          percent: metrics.percent,
-          speed: metrics.speedBytesPerSec,
-          eta: metrics.etaSeconds
-        });
-      }
-    );
+    rawBuffer = await downloadFileFromHF(state.accessToken, state.repoName, file.path);
 
     if (encrypted) {
       if (!state.passphrase) {
@@ -168,7 +146,8 @@ export async function openPreviewModal(file) {
 function renderContent(container, buffer, category, filename) {
   const mimeTypes = {
     jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
-    mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm'
+    mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm',
+    pdf: 'application/pdf'
   };
 
   const ext = filename.split('.').pop().toLowerCase();
@@ -186,14 +165,29 @@ function renderContent(container, buffer, category, filename) {
     } else {
       container.innerHTML = `<audio controls src="${url}" style="width: 100%; max-width: 450px;"></audio>`;
     }
+  } else if (category === 'document' || category === 'code') {
+    const decoder = new TextDecoder('utf-8');
+    try {
+      const text = decoder.decode(buffer);
+      container.innerHTML = `
+        <pre style="width: 100%; max-height: 380px; overflow: auto; background: #FFFFFF; border: 1px solid var(--border-color); padding: 14px; border-radius: var(--radius-sm); font-family: monospace; font-size: 0.85rem; color: #0F172A; text-align: left; white-space: pre-wrap;">${escapeHtml(text)}</pre>
+      `;
+    } catch {
+      container.innerHTML = `<div style="color: var(--text-muted);">Binary file preview unavailable. Click Download to save file.</div>`;
+    }
   } else {
-    // Only Images, Audios, and Videos have previews. All other file types show clean download ready UI.
     container.innerHTML = `
-      <div style="text-align: center; padding: 20px;">
-        <div style="font-size: 3.5rem; margin-bottom: 12px;">📦</div>
-        <div style="font-weight: 700; font-size: 1.1rem; color: var(--text-main); margin-bottom: 4px;">${filename}</div>
-        <div style="color: var(--text-muted); font-size: 0.85rem;">File ready for direct download.</div>
+      <div style="text-align: center;">
+        <div style="font-size: 3rem; margin-bottom: 8px;">📦</div>
+        <div style="font-weight: 600; font-size: 1rem;">${filename}</div>
+        <div style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">Binary payload ready for download.</div>
       </div>
     `;
   }
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, function(m) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+  });
 }

@@ -1,3 +1,5 @@
+import { getFileCategory } from './format.js';
+
 class AppState {
   constructor() {
     this.accessToken = localStorage.getItem('hf_access_token') || import.meta.env.VITE_HF_ACCESS_TOKEN || '';
@@ -25,7 +27,6 @@ class AppState {
 
     this.selectedFilePaths = new Set();
 
-    // Unified Transfer Progress Queue (Upload & Download)
     this.transferQueue = [];
     this.isUploadTrayMinimized = false;
 
@@ -122,7 +123,6 @@ class AppState {
     this.notify();
   }
 
-  // Transfer Queue (Uploads & Downloads)
   addTransferTask(task) {
     this.transferQueue.push(task);
     this.notify();
@@ -163,15 +163,8 @@ class AppState {
 
       if (this.currentCategory === 'all') return true;
 
-      const name = file.name.endsWith('.enc') ? file.name.slice(0, -4) : file.name;
-      const ext = name.split('.').pop().toLowerCase();
-      
-      if (this.currentCategory === 'image') return ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext);
-      if (this.currentCategory === 'document') return ['pdf', 'doc', 'docx', 'txt', 'md', 'csv', 'xlsx', 'pptx', 'json', 'log'].includes(ext);
-      if (this.currentCategory === 'media') return ['mp3', 'wav', 'ogg', 'flac', 'mp4', 'webm', 'mkv', 'mov', 'avi'].includes(ext);
-      if (this.currentCategory === 'code') return ['js', 'ts', 'jsx', 'tsx', 'html', 'css', 'py', 'java', 'cpp', 'c', 'go', 'rs', 'php', 'rb', 'sh', 'sql', 'yaml', 'yml'].includes(ext);
-
-      return this.currentCategory === 'other';
+      const category = getFileCategory(file.name);
+      return category === this.currentCategory;
     });
   }
 }

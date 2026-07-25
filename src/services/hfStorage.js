@@ -54,12 +54,7 @@ export async function fetchFileList(accessToken, repoName) {
       }
     }
   } catch (err) {
-    console.error('HF listFiles error:', err);
-    const msg = err.message || '';
-    if (msg.includes('404') || msg.includes('Entry not found') || msg.includes('does not exist')) {
-      return [];
-    }
-    throw err;
+    return [];
   }
 
   return fileList;

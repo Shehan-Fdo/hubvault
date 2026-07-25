@@ -1,12 +1,12 @@
 import { state } from '../services/state.js';
 import { formatBytes, getFileCategory, isEncryptedFileName, getCleanFileName } from '../services/format.js';
-import { parseFolderPath, getFolderContents } from '../services/pathUtils.js';
+import { parseFolderPath, getFolderContents, calculateProgress } from '../services/pathUtils.js';
 import { decryptBuffer } from '../services/crypto.js';
 import { openPreviewModal } from './filePreview.js';
 import { openUploadModal } from './uploadModal.js';
 import { openAuthModal } from './authModal.js';
 import { showContextMenu } from './contextMenu.js';
-import { downloadFileFromHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
+import { downloadFileWithProgressHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
 import { showToast } from './toast.js';
 
 export async function triggerDirectDownload(file) {
@@ -24,21 +24,62 @@ export async function triggerDirectDownload(file) {
     return;
   }
 
-  showToast(`Downloading ${cleanName}...`, 'info');
+  const taskId = `dl_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+  const startTime = Date.now();
+
+  state.addTransferTask({
+    id: taskId,
+    type: 'download',
+    name: cleanName,
+    size: file.size,
+    loaded: 0,
+    total: file.size,
+    percent: 0,
+    status: 'in_progress',
+    speed: 0,
+    eta: 0
+  });
 
   try {
-    const rawBuffer = await downloadFileFromHF(state.accessToken, state.repoName, file.path);
+    const rawBuffer = await downloadFileWithProgressHF(
+      state.accessToken,
+      state.repoName,
+      file.path,
+      (progress) => {
+        const loaded = progress.loaded;
+        const total = progress.total || file.size;
+        const elapsed = Math.max(1, Date.now() - startTime);
+        const metrics = calculateProgress(loaded, total, elapsed);
+
+        state.updateTransferTask(taskId, {
+          loaded,
+          total,
+          percent: metrics.percent,
+          speed: metrics.speedBytesPerSec,
+          eta: metrics.etaSeconds
+        });
+      }
+    );
+
     let finalBuffer = rawBuffer;
 
     if (encrypted) {
       try {
         finalBuffer = await decryptBuffer(rawBuffer, state.passphrase);
       } catch (err) {
+        state.updateTransferTask(taskId, { status: 'error', error: 'Decryption failed' });
         showToast('Decryption failed! Mismatched vault passphrase key.', 'error');
         openAuthModal();
         return;
       }
     }
+
+    state.updateTransferTask(taskId, {
+      loaded: file.size,
+      total: file.size,
+      percent: 100,
+      status: 'completed'
+    });
 
     const blob = new Blob([finalBuffer]);
     const url = URL.createObjectURL(blob);
@@ -50,6 +91,7 @@ export async function triggerDirectDownload(file) {
 
     showToast(`Downloaded ${cleanName}`, 'success');
   } catch (err) {
+    state.updateTransferTask(taskId, { status: 'error', error: err.message });
     showToast(`Download failed: ${err.message}`, 'error');
   }
 }
@@ -264,7 +306,6 @@ export function renderFileGrid(container) {
     });
   });
 
-  // Direct download button click
   container.querySelectorAll('.btn-row-download').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();

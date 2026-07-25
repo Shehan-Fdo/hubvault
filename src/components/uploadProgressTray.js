@@ -4,7 +4,7 @@ import { formatBytes } from '../services/format.js';
 export function renderUploadProgressTray() {
   let tray = document.getElementById('upload-progress-tray');
   
-  if (state.uploadQueue.length === 0) {
+  if (state.transferQueue.length === 0) {
     if (tray) tray.remove();
     return;
   }
@@ -20,21 +20,33 @@ export function renderUploadProgressTray() {
     document.body.appendChild(tray);
   }
 
-  const activeUploads = state.uploadQueue.filter(t => t.status === 'uploading');
-  const completedUploads = state.uploadQueue.filter(t => t.status === 'completed');
-  const totalTasks = state.uploadQueue.length;
-  const isAllCompleted = activeUploads.length === 0;
+  const activeTransfers = state.transferQueue.filter(t => t.status === 'in_progress');
+  const completedTransfers = state.transferQueue.filter(t => t.status === 'completed');
+  const totalTasks = state.transferQueue.length;
+  const isAllCompleted = activeTransfers.length === 0;
 
-  const totalLoaded = state.uploadQueue.reduce((acc, t) => acc + (t.loaded || 0), 0);
-  const totalSize = state.uploadQueue.reduce((acc, t) => acc + (t.total || 0), 0);
+  const totalLoaded = state.transferQueue.reduce((acc, t) => acc + (t.loaded || 0), 0);
+  const totalSize = state.transferQueue.reduce((acc, t) => acc + (t.total || 0), 0);
   const overallPercent = totalSize > 0 ? Math.min(100, Math.round((totalLoaded / totalSize) * 100)) : 0;
+
+  const activeUploads = activeTransfers.filter(t => t.type === 'upload');
+  const activeDownloads = activeTransfers.filter(t => t.type === 'download');
+
+  let titleText = '✓ Transfers finished';
+  if (activeUploads.length > 0 && activeDownloads.length > 0) {
+    titleText = '⚡ Uploading & Downloading...';
+  } else if (activeUploads.length > 0) {
+    titleText = '⚡ Uploading files...';
+  } else if (activeDownloads.length > 0) {
+    titleText = '⬇️ Downloading files...';
+  }
 
   tray.innerHTML = `
     <div style="background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); overflow: hidden; transition: all 0.3s ease;">
       <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #F8FAFC; border-bottom: 1px solid var(--border-color); cursor: pointer;" id="tray-header">
         <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.9rem; color: var(--text-main);">
-          <span>${isAllCompleted ? '✓ Uploads finished' : '⚡ Uploading files...'}</span>
-          <span style="font-size: 0.75rem; color: var(--text-subtle);">(${completedUploads.length}/${totalTasks})</span>
+          <span>${titleText}</span>
+          <span style="font-size: 0.75rem; color: var(--text-subtle);">(${completedTransfers.length}/${totalTasks})</span>
         </div>
         <div style="display: flex; gap: 6px;">
           <button class="icon-btn" id="btn-minimize-tray" style="width: 24px; height: 24px; font-size: 0.8rem;">
@@ -55,16 +67,25 @@ export function renderUploadProgressTray() {
             <div style="height: 100%; width: ${overallPercent}%; background: ${isAllCompleted ? '#16A34A' : 'var(--accent-primary)'}; transition: width 0.2s ease;"></div>
           </div>
 
-          ${state.uploadQueue.map(task => {
+          ${state.transferQueue.map(task => {
             const isDone = task.status === 'completed';
-            const isCommitting = !isDone && task.percent >= 100;
-            const labelText = isDone ? 'Done ✓' : (isCommitting ? 'Committing...' : `${task.percent}%`);
-            const labelColor = isDone ? '#16A34A' : (isCommitting ? '#2563EB' : 'var(--accent-primary)');
+            const isDecrypting = !isDone && task.type === 'download' && task.percent >= 100;
+            const isCommitting = !isDone && task.type === 'upload' && task.percent >= 100;
+            
+            let labelText = `${task.percent}%`;
+            if (isDone) labelText = 'Done ✓';
+            else if (isDecrypting) labelText = 'Decrypting...';
+            else if (isCommitting) labelText = 'Committing...';
+
+            const labelColor = isDone ? '#16A34A' : ((isDecrypting || isCommitting) ? '#2563EB' : 'var(--accent-primary)');
+            const typeIcon = task.type === 'download' ? '⬇️' : '📤';
 
             return `
               <div style="font-size: 0.8rem; background: #F8FAFC; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
                 <div style="display: flex; justify-content: space-between; font-weight: 500; margin-bottom: 4px;">
-                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${task.name}</span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">
+                    ${typeIcon} ${task.name}
+                  </span>
                   <span style="color: ${labelColor}; font-weight: 600;">
                     ${labelText}
                   </span>
@@ -74,7 +95,7 @@ export function renderUploadProgressTray() {
                   <div style="height: 100%; width: ${task.percent}%; background: ${labelColor}; transition: width 0.2s ease;"></div>
                 </div>
 
-                ${task.status === 'uploading' && !isCommitting ? `
+                ${task.status === 'in_progress' && !isDecrypting && !isCommitting ? `
                   <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-subtle); margin-top: 4px;">
                     <span>${formatBytes(task.speed || 0)}/s</span>
                     <span>ETA: ${task.eta || 0}s</span>
@@ -98,6 +119,6 @@ export function renderUploadProgressTray() {
   });
 
   tray.querySelector('#btn-clear-tray').addEventListener('click', () => {
-    state.clearCompletedUploads();
+    state.clearCompletedTransfers();
   });
 }

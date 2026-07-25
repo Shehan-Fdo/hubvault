@@ -23,11 +23,11 @@ export function renderUploadModal() {
       </div>
 
       <form id="upload-form">
-        <div style="font-size: 0.8rem; color: var(--text-subtle); margin-bottom: 12px; background: rgba(255,255,255,0.03); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+        <div style="font-size: 0.8rem; color: var(--text-subtle); margin-bottom: 12px; background: #F8FAFC; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
           📁 Destination Path: <strong>${folderLocation}</strong>
         </div>
 
-        <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.03); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+        <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; background: #F8FAFC; padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
           <div>
             <div style="font-size: 0.9rem; font-weight: 600;">🔒 Enable End-to-End Encryption</div>
             <div style="font-size: 0.75rem; color: var(--text-subtle);">AES-256-GCM zero-knowledge client encryption</div>
@@ -65,7 +65,7 @@ export function renderUploadModal() {
 
   const updateQueueUI = () => {
     queueList.innerHTML = selectedFiles.map((f, i) => `
-      <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(15,23,42,0.8); padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.85rem;">
+      <div style="display: flex; align-items: center; justify-content: space-between; background: #F8FAFC; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid var(--border-color);">
         <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px;">${f.name}</span>
         <button type="button" class="icon-btn remove-file" data-index="${i}" style="width: 24px; height: 24px;">✕</button>
       </div>
@@ -129,9 +129,8 @@ export function renderUploadModal() {
     const filesToUpload = [...selectedFiles];
     closeModal();
 
-    // Process batch upload in background tray
     for (const file of filesToUpload) {
-      const taskId = `task_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+      const taskId = `ul_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
       
       let targetFileName = file.name;
       if (shouldEncrypt) {
@@ -140,14 +139,15 @@ export function renderUploadModal() {
 
       const fullPath = state.currentPath ? `${state.currentPath}/${targetFileName}` : targetFileName;
 
-      state.addUploadTask({
+      state.addTransferTask({
         id: taskId,
+        type: 'upload',
         name: file.name,
         size: file.size,
         loaded: 0,
         total: file.size,
         percent: 0,
-        status: 'uploading',
+        status: 'in_progress',
         speed: 0,
         eta: 0
       });
@@ -177,7 +177,7 @@ export function renderUploadModal() {
             const elapsed = Math.max(1, Date.now() - startTime);
             const metrics = calculateProgress(loaded, total, elapsed);
 
-            state.updateUploadTask(taskId, {
+            state.updateTransferTask(taskId, {
               loaded,
               total,
               percent: metrics.percent,
@@ -187,7 +187,7 @@ export function renderUploadModal() {
           }
         );
 
-        state.updateUploadTask(taskId, {
+        state.updateTransferTask(taskId, {
           loaded: blob.size,
           total: blob.size,
           percent: 100,
@@ -195,7 +195,7 @@ export function renderUploadModal() {
         });
 
       } catch (err) {
-        state.updateUploadTask(taskId, {
+        state.updateTransferTask(taskId, {
           status: 'error',
           error: err.message
         });
@@ -203,7 +203,6 @@ export function renderUploadModal() {
       }
     }
 
-    // Refresh files
     const files = await fetchFileList(state.accessToken, state.repoName);
     state.setFiles(files);
     showToast('Batch upload finished!', 'success');
@@ -216,7 +215,6 @@ export function openUploadModal() {
   if (modal) modal.classList.add('open');
 }
 
-// Global Viewport Drag-and-Drop Handler
 export function initGlobalDragAndDrop() {
   let dragCounter = 0;
 

@@ -14,21 +14,19 @@ class AppState {
     this.loading = false;
     this.error = null;
 
-    this.currentCategory = 'all'; // 'all' | 'image' | 'document' | 'media' | 'code' | 'starred' | 'other'
-    this.currentPath = ''; // folder path
+    this.currentCategory = 'all';
+    this.currentPath = '';
     this.searchQuery = '';
     this.viewMode = localStorage.getItem('view_mode') || 'grid';
     this.selectedFile = null;
 
-    // Starred files
     const savedStarred = JSON.parse(localStorage.getItem('starred_files') || '[]');
     this.starredPaths = new Set(savedStarred);
 
-    // Multi-selection for bulk operations
     this.selectedFilePaths = new Set();
 
-    // Real-time Upload Progress Queue
-    this.uploadQueue = [];
+    // Unified Transfer Progress Queue (Upload & Download)
+    this.transferQueue = [];
     this.isUploadTrayMinimized = false;
 
     this.listeners = [];
@@ -124,14 +122,14 @@ class AppState {
     this.notify();
   }
 
-  // Upload Progress Management
-  addUploadTask(task) {
-    this.uploadQueue.push(task);
+  // Transfer Queue (Uploads & Downloads)
+  addTransferTask(task) {
+    this.transferQueue.push(task);
     this.notify();
   }
 
-  updateUploadTask(id, updates) {
-    const task = this.uploadQueue.find(t => t.id === id);
+  updateTransferTask(id, updates) {
+    const task = this.transferQueue.find(t => t.id === id);
     if (task) {
       Object.assign(task, updates);
       this.notify();
@@ -143,8 +141,8 @@ class AppState {
     this.notify();
   }
 
-  clearCompletedUploads() {
-    this.uploadQueue = this.uploadQueue.filter(t => t.status === 'uploading');
+  clearCompletedTransfers() {
+    this.transferQueue = this.transferQueue.filter(t => t.status === 'in_progress');
     this.notify();
   }
 

@@ -8,7 +8,6 @@ export async function verifyTokenAndRepo(accessToken, repoName) {
   const repo = { type: 'dataset', name: repoName };
   const credentials = { accessToken };
 
-  // 1. Try listing files from existing repo
   try {
     const files = [];
     for await (const file of listFiles({ repo, credentials, accessToken, limit: 1 })) {
@@ -16,7 +15,6 @@ export async function verifyTokenAndRepo(accessToken, repoName) {
     }
     return { success: true, created: false };
   } catch (err) {
-    // 2. If repo missing or listing failed, attempt auto-creating private dataset repository
     try {
       await createRepo({
         repo,
@@ -97,7 +95,6 @@ export async function uploadFileWithProgressHF(accessToken, repoName, filePath, 
       }
     }
   } catch (err) {
-    // Fallback to standard uploadFiles if progress iterator fails
     await uploadFiles({
       repo,
       credentials,
@@ -124,6 +121,62 @@ export async function downloadFileFromHF(accessToken, repoName, filePath) {
   }
 
   return await response.arrayBuffer();
+}
+
+export async function downloadFileWithProgressHF(accessToken, repoName, filePath, onProgress) {
+  const repo = { type: 'dataset', name: repoName };
+  const credentials = { accessToken };
+
+  const response = await downloadFile({
+    repo,
+    credentials,
+    accessToken,
+    path: filePath
+  });
+
+  if (!response || !response.ok) {
+    throw new Error(`Failed to download file: ${response ? response.statusText : 'Network error'}`);
+  }
+
+  const contentLength = response.headers.get('content-length');
+  const totalBytes = contentLength ? parseInt(contentLength, 10) : 0;
+
+  if (!response.body || totalBytes === 0) {
+    const buffer = await response.arrayBuffer();
+    if (onProgress) {
+      onProgress({ loaded: buffer.byteLength, total: buffer.byteLength, percent: 100 });
+    }
+    return buffer;
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let loadedBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    chunks.push(value);
+    loadedBytes += value.byteLength;
+
+    if (onProgress) {
+      onProgress({
+        loaded: loadedBytes,
+        total: totalBytes,
+        percent: totalBytes > 0 ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100)) : 100
+      });
+    }
+  }
+
+  const concatenated = new Uint8Array(loadedBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    concatenated.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return concatenated.buffer;
 }
 
 export async function deleteFileFromHF(accessToken, repoName, filePath) {

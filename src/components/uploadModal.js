@@ -224,8 +224,7 @@ export function initGlobalDragAndDrop() {
     overlay.id = 'global-drag-overlay';
     overlay.style.position = 'fixed';
     overlay.style.inset = '0';
-    overlay.style.background = 'rgba(255, 255, 255, 0.95)';
-    overlay.style.backdropFilter = 'blur(16px)';
+    overlay.style.background = '#FFFFFF';
     overlay.style.zIndex = '500';
     overlay.style.display = 'none';
     overlay.style.flexDirection = 'column';

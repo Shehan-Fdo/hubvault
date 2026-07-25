@@ -4,12 +4,11 @@
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-heading: 'Outfit', sans-serif;
 
-  /* Minimal Light Mode Palette: Black, White, Blue */
+  /* Minimal Light Mode Palette: Crisp Black, White, Blue (Zero Blur) */
   --bg-main: #FAFAFA;
   --bg-surface: #FFFFFF;
   --bg-card: #FFFFFF;
   --bg-card-hover: #F8FAFC;
-  --bg-glass: rgba(255, 255, 255, 0.9);
 
   --border-color: #E2E8F0;
   --border-color-glow: #3B82F6;
@@ -386,19 +385,18 @@ button, input, select, textarea {
   gap: 4px;
 }
 
-/* Modals */
+/* Modals (No blur effects) */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.4);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 100;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.15s ease;
 }
 
 .modal-overlay.open {
@@ -475,7 +473,7 @@ button, input, select, textarea {
   background: var(--accent-blue-light);
 }
 
-/* Toast */
+/* Toast (No blur) */
 .toast-container {
   position: fixed;
   bottom: 24px;
@@ -496,7 +494,7 @@ button, input, select, textarea {
   gap: 10px;
   box-shadow: var(--shadow-popover);
   color: var(--text-main);
-  animation: slideIn 0.25s ease;
+  animation: slideIn 0.2s ease;
   font-size: 0.88rem;
 }
 

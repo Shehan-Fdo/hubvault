@@ -312,6 +312,11 @@ export function renderUploadModal(initialFiles = []) {
       }
     }
 
+    const files = await fetchFileList(state.accessToken, state.repoName);
+    state.setFiles(files);
+    showToast('Batch upload finished!', 'success');
+  });
+
   if (selectedFiles.length > 0) {
     updateQueueUI();
   }

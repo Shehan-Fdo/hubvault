@@ -45,6 +45,7 @@ export async function triggerDirectDownload(file) {
       state.accessToken,
       state.repoName,
       file.path,
+      file.size,
       (progress) => {
         const loaded = progress.loaded;
         const total = progress.total || file.size;

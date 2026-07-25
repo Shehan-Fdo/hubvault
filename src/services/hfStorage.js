@@ -123,7 +123,7 @@ export async function downloadFileFromHF(accessToken, repoName, filePath) {
   return await response.arrayBuffer();
 }
 
-export async function downloadFileWithProgressHF(accessToken, repoName, filePath, onProgress) {
+export async function downloadFileWithProgressHF(accessToken, repoName, filePath, knownSize, onProgress) {
   const repo = { type: 'dataset', name: repoName };
   const credentials = { accessToken };
 
@@ -139,12 +139,15 @@ export async function downloadFileWithProgressHF(accessToken, repoName, filePath
   }
 
   const contentLength = response.headers.get('content-length');
-  const totalBytes = contentLength ? parseInt(contentLength, 10) : 0;
+  let totalBytes = contentLength ? parseInt(contentLength, 10) : 0;
+  if (!totalBytes && knownSize) {
+    totalBytes = knownSize;
+  }
 
-  if (!response.body || totalBytes === 0) {
+  if (!response.body) {
     const buffer = await response.arrayBuffer();
     if (onProgress) {
-      onProgress({ loaded: buffer.byteLength, total: buffer.byteLength, percent: 100 });
+      onProgress({ loaded: buffer.byteLength, total: buffer.byteLength || knownSize, percent: 100 });
     }
     return buffer;
   }
@@ -161,10 +164,11 @@ export async function downloadFileWithProgressHF(accessToken, repoName, filePath
     loadedBytes += value.byteLength;
 
     if (onProgress) {
+      const activeTotal = totalBytes || loadedBytes;
       onProgress({
         loaded: loadedBytes,
-        total: totalBytes,
-        percent: totalBytes > 0 ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100)) : 100
+        total: activeTotal,
+        percent: activeTotal > 0 ? Math.min(100, Math.round((loadedBytes / activeTotal) * 100)) : 100
       });
     }
   }

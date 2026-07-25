@@ -168,10 +168,13 @@ export function renderUploadModal() {
           fullPath,
           blob,
           (progressEvent) => {
-            const loaded = progressEvent.loaded || blob.size;
-            const total = progressEvent.total || blob.size;
-            const elapsed = Math.max(1, Date.now() - startTime);
+            const total = (progressEvent && typeof progressEvent.total === 'number') ? progressEvent.total : blob.size;
+            let loaded = (progressEvent && typeof progressEvent.loaded === 'number') ? progressEvent.loaded : blob.size;
+            if (progressEvent && typeof progressEvent.progress === 'number') {
+              loaded = Math.round(progressEvent.progress * total);
+            }
 
+            const elapsed = Math.max(1, Date.now() - startTime);
             const metrics = calculateProgress(loaded, total, elapsed);
 
             state.updateUploadTask(taskId, {

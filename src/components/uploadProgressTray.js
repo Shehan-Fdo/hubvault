@@ -23,6 +23,7 @@ export function renderUploadProgressTray() {
   const activeUploads = state.uploadQueue.filter(t => t.status === 'uploading');
   const completedUploads = state.uploadQueue.filter(t => t.status === 'completed');
   const totalTasks = state.uploadQueue.length;
+  const isAllCompleted = activeUploads.length === 0;
 
   const totalLoaded = state.uploadQueue.reduce((acc, t) => acc + (t.loaded || 0), 0);
   const totalSize = state.uploadQueue.reduce((acc, t) => acc + (t.total || 0), 0);
@@ -32,7 +33,7 @@ export function renderUploadProgressTray() {
     <div style="background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); overflow: hidden; transition: all 0.3s ease;">
       <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #F8FAFC; border-bottom: 1px solid var(--border-color); cursor: pointer;" id="tray-header">
         <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.9rem; color: var(--text-main);">
-          <span>${activeUploads.length > 0 ? '⚡ Uploading files...' : '✓ Uploads finished'}</span>
+          <span>${isAllCompleted ? '✓ Uploads finished' : '⚡ Uploading files...'}</span>
           <span style="font-size: 0.75rem; color: var(--text-subtle);">(${completedUploads.length}/${totalTasks})</span>
         </div>
         <div style="display: flex; gap: 6px;">
@@ -51,30 +52,37 @@ export function renderUploadProgressTray() {
           </div>
 
           <div style="width: 100%; height: 6px; background: #E2E8F0; border-radius: var(--radius-full); overflow: hidden; margin-bottom: 8px;">
-            <div style="height: 100%; width: ${overallPercent}%; background: var(--accent-primary); transition: width 0.2s ease;"></div>
+            <div style="height: 100%; width: ${overallPercent}%; background: ${isAllCompleted ? '#16A34A' : 'var(--accent-primary)'}; transition: width 0.2s ease;"></div>
           </div>
 
-          ${state.uploadQueue.map(task => `
-            <div style="font-size: 0.8rem; background: #F8FAFC; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-              <div style="display: flex; justify-content: space-between; font-weight: 500; margin-bottom: 4px;">
-                <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${task.name}</span>
-                <span style="color: ${task.status === 'completed' ? '#16A34A' : 'var(--accent-primary)'}; font-weight: 600;">
-                  ${task.status === 'completed' ? 'Done ✓' : `${task.percent}%`}
-                </span>
-              </div>
+          ${state.uploadQueue.map(task => {
+            const isDone = task.status === 'completed';
+            const isCommitting = !isDone && task.percent >= 100;
+            const labelText = isDone ? 'Done ✓' : (isCommitting ? 'Committing...' : `${task.percent}%`);
+            const labelColor = isDone ? '#16A34A' : (isCommitting ? '#2563EB' : 'var(--accent-primary)');
 
-              <div style="width: 100%; height: 4px; background: #E2E8F0; border-radius: var(--radius-full); overflow: hidden;">
-                <div style="height: 100%; width: ${task.percent}%; background: ${task.status === 'completed' ? '#16A34A' : 'var(--accent-primary)'}; transition: width 0.2s ease;"></div>
-              </div>
-
-              ${task.status === 'uploading' ? `
-                <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-subtle); margin-top: 4px;">
-                  <span>${formatBytes(task.speed || 0)}/s</span>
-                  <span>ETA: ${task.eta || 0}s</span>
+            return `
+              <div style="font-size: 0.8rem; background: #F8FAFC; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                <div style="display: flex; justify-content: space-between; font-weight: 500; margin-bottom: 4px;">
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${task.name}</span>
+                  <span style="color: ${labelColor}; font-weight: 600;">
+                    ${labelText}
+                  </span>
                 </div>
-              ` : ''}
-            </div>
-          `).join('')}
+
+                <div style="width: 100%; height: 4px; background: #E2E8F0; border-radius: var(--radius-full); overflow: hidden;">
+                  <div style="height: 100%; width: ${task.percent}%; background: ${labelColor}; transition: width 0.2s ease;"></div>
+                </div>
+
+                ${task.status === 'uploading' && !isCommitting ? `
+                  <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-subtle); margin-top: 4px;">
+                    <span>${formatBytes(task.speed || 0)}/s</span>
+                    <span>ETA: ${task.eta || 0}s</span>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
         </div>
       ` : ''}
     </div>

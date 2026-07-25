@@ -43,7 +43,7 @@ export function renderFileGrid(container) {
   container.innerHTML = `
     <!-- Path Breadcrumbs -->
     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
-      <div style="display: flex; align-items: center; gap: 8px; font-size: 0.95rem; background: rgba(255,255,255,0.03); padding: 8px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 0.95rem; background: #FFFFFF; padding: 8px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
         ${breadcrumbs.map((crumb, idx) => `
           ${idx > 0 ? '<span style="color: var(--text-subtle);">/</span>' : ''}
           <button class="crumb-btn" data-path="${crumb.path}" style="background: none; border: none; color: ${idx === breadcrumbs.length - 1 ? 'var(--text-main)' : 'var(--accent-primary)'}; font-weight: ${idx === breadcrumbs.length - 1 ? '700' : '500'}; cursor: pointer; font-size: 0.95rem;">
@@ -60,8 +60,8 @@ export function renderFileGrid(container) {
 
     <!-- Bulk Operations Toolbar -->
     ${isMultiSelectActive ? `
-      <div style="display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(6, 182, 212, 0.15)); border: 1px solid var(--border-color-glow); padding: 10px 18px; border-radius: var(--radius-md); margin-bottom: 20px;">
-        <div style="font-weight: 600; font-size: 0.9rem;">
+      <div style="display: flex; align-items: center; justify-content: space-between; background: var(--accent-blue-light); border: 1px solid var(--accent-primary); padding: 10px 18px; border-radius: var(--radius-md); margin-bottom: 20px;">
+        <div style="font-weight: 600; font-size: 0.9rem; color: var(--accent-primary);">
           ✓ ${state.selectedFilePaths.size} item(s) selected
         </div>
         <div style="display: flex; gap: 10px;">
@@ -73,7 +73,7 @@ export function renderFileGrid(container) {
     ` : ''}
 
     ${folderContents.folders.length === 0 && folderContents.files.length === 0 ? `
-      <div style="text-align: center; padding: 60px 20px; background: rgba(18,24,38,0.4); border-radius: var(--radius-lg); border: 1px dashed var(--border-color);">
+      <div style="text-align: center; padding: 60px 20px; background: #FFFFFF; border-radius: var(--radius-lg); border: 1px dashed var(--border-color); box-shadow: var(--shadow-sm);">
         <div style="font-size: 3rem; margin-bottom: 12px;">📂</div>
         <h3 style="font-size: 1.2rem; margin-bottom: 6px;">Folder is Empty</h3>
         <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">Upload personal files or create subfolders.</p>
@@ -88,9 +88,9 @@ export function renderFileGrid(container) {
 
           if (state.viewMode === 'list') {
             return `
-              <div class="file-card folder-card-item" data-folder="${folderPath}" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 18px; background: rgba(99,102,241,0.06); border-color: rgba(99,102,241,0.2);">
+              <div class="file-card folder-card-item" data-folder="${folderPath}" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 18px; background: #F8FAFC; border-color: var(--border-color);">
                 <div style="display: flex; align-items: center; gap: 14px;">
-                  <div class="file-icon" style="width: 36px; height: 36px; background: rgba(99,102,241,0.2); color: var(--accent-primary); font-size: 1.2rem;">📁</div>
+                  <div class="file-icon" style="width: 36px; height: 36px; background: var(--accent-blue-light); color: var(--accent-primary); font-size: 1.2rem;">📁</div>
                   <div style="font-weight: 600;">${folderName}</div>
                 </div>
                 <span style="color: var(--text-subtle); font-size: 0.85rem;">Folder →</span>
@@ -99,9 +99,9 @@ export function renderFileGrid(container) {
           }
 
           return `
-            <div class="file-card folder-card-item" data-folder="${folderPath}" style="background: rgba(99,102,241,0.06); border-color: rgba(99,102,241,0.2);">
+            <div class="file-card folder-card-item" data-folder="${folderPath}" style="background: #F8FAFC; border-color: var(--border-color);">
               <div class="file-card-top">
-                <div class="file-icon" style="background: rgba(99,102,241,0.2); color: var(--accent-primary);">📁</div>
+                <div class="file-icon" style="background: var(--accent-blue-light); color: var(--accent-primary);">📁</div>
               </div>
               <div>
                 <div class="file-name" style="font-weight: 700;">${folderName}</div>
@@ -129,7 +129,7 @@ export function renderFileGrid(container) {
 
           if (state.viewMode === 'list') {
             return `
-              <div class="file-card file-card-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 18px; ${isSelected ? 'border-color: var(--accent-primary); background: rgba(99,102,241,0.12);' : ''}">
+              <div class="file-card file-card-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 18px; ${isSelected ? 'border-color: var(--accent-primary); background: var(--accent-blue-light);' : ''}">
                 <div style="display: flex; align-items: center; gap: 14px; overflow: hidden;">
                   <input type="checkbox" class="file-select-chk" data-path="${file.path}" ${isSelected ? 'checked' : ''} style="width: 16px; height: 16px; cursor: pointer;" />
                   <div class="file-icon ${category}" style="width: 36px; height: 36px; font-size: 1.1rem;">${iconSymbol}</div>
@@ -148,7 +148,7 @@ export function renderFileGrid(container) {
           }
 
           return `
-            <div class="file-card file-card-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="${isSelected ? 'border-color: var(--accent-primary); background: rgba(99,102,241,0.12);' : ''}">
+            <div class="file-card file-card-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="${isSelected ? 'border-color: var(--accent-primary); background: var(--accent-blue-light);' : ''}">
               <div class="file-card-top">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <input type="checkbox" class="file-select-chk" data-path="${file.path}" ${isSelected ? 'checked' : ''} style="width: 16px; height: 16px; cursor: pointer;" />
@@ -167,7 +167,7 @@ export function renderFileGrid(container) {
 
               <div class="file-meta">
                 <span>${formatBytes(file.size)}</span>
-                <span style="color: var(--accent-primary);">View →</span>
+                <span style="color: var(--accent-primary); font-weight: 600;">View →</span>
               </div>
             </div>
           `;
@@ -177,28 +177,23 @@ export function renderFileGrid(container) {
     `}
   `;
 
-  // Breadcrumbs click
   container.querySelectorAll('.crumb-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       state.setPath(e.currentTarget.dataset.path);
     });
   });
 
-  // View toggle
   container.querySelector('#btn-view-grid')?.addEventListener('click', () => state.setViewMode('grid'));
   container.querySelector('#btn-view-list')?.addEventListener('click', () => state.setViewMode('list'));
 
-  // Empty upload
   container.querySelector('#btn-upload-empty')?.addEventListener('click', () => openUploadModal());
 
-  // Folder Navigation click
   container.querySelectorAll('.folder-card-item').forEach(card => {
     card.addEventListener('click', (e) => {
       state.setPath(e.currentTarget.dataset.folder);
     });
   });
 
-  // File Checkbox selection
   container.querySelectorAll('.file-select-chk').forEach(chk => {
     chk.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -206,7 +201,6 @@ export function renderFileGrid(container) {
     });
   });
 
-  // File Card click -> Open Preview
   container.querySelectorAll('.file-card-item').forEach(card => {
     card.addEventListener('click', (e) => {
       if (e.target.closest('.file-select-chk') || e.target.closest('.btn-ctx-menu')) return;
@@ -215,7 +209,6 @@ export function renderFileGrid(container) {
       openPreviewModal(file);
     });
 
-    // Right-click context menu
     card.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       const idx = parseInt(card.dataset.index);
@@ -224,7 +217,6 @@ export function renderFileGrid(container) {
     });
   });
 
-  // 3-dots action menu trigger
   container.querySelectorAll('.btn-ctx-menu').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -234,7 +226,6 @@ export function renderFileGrid(container) {
     });
   });
 
-  // Bulk operation handlers
   container.querySelector('#btn-bulk-star')?.addEventListener('click', () => {
     state.selectedFilePaths.forEach(p => state.toggleStar(p));
     showToast('Toggled star for selected items', 'success');

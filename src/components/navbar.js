@@ -7,11 +7,11 @@ export function renderNavbar(container) {
   container.innerHTML = `
     <div class="search-box">
       <span class="search-icon">🔍</span>
-      <input type="text" id="global-search" placeholder="Search personal vault files..." value="${state.searchQuery}" />
+      <input type="text" id="global-search" placeholder="Search personal storage..." value="${state.searchQuery}" />
     </div>
 
     <div class="nav-actions">
-      <div id="repo-badge" class="badge-unlocked" style="font-size: 0.85rem; padding: 6px 12px; background: rgba(255,255,255,0.04); border-radius: var(--radius-full); border: 1px solid var(--border-color);">
+      <div id="repo-badge" style="font-size: 0.85rem; font-weight: 500; padding: 6px 12px; background: #F1F5F9; color: var(--text-main); border-radius: var(--radius-full); border: 1px solid var(--border-color);">
         📦 ${state.repoName || 'No Repo Connected'}
       </div>
 
@@ -45,7 +45,7 @@ export function renderNavbar(container) {
     try {
       const files = await fetchFileList(state.accessToken, state.repoName);
       state.setFiles(files);
-      showToast('Vault files refreshed', 'info');
+      showToast('Files refreshed', 'info');
     } catch (err) {
       showToast(`Refresh failed: ${err.message}`, 'error');
       state.setLoading(false);

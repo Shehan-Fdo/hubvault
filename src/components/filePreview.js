@@ -27,7 +27,7 @@ export async function openPreviewModal(file) {
         <button class="icon-btn" id="btn-close-preview">✕</button>
       </div>
 
-      <div id="preview-body" style="min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(15,23,42,0.8); border-radius: var(--radius-md); border: 1px solid var(--border-color); padding: 20px; overflow: hidden; margin-bottom: 20px;">
+      <div id="preview-body" style="min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F8FAFC; border-radius: var(--radius-md); border: 1px solid var(--border-color); padding: 20px; overflow: hidden; margin-bottom: 20px;">
         <div style="animation: spin 1s linear infinite; font-size: 2rem;">⌛</div>
         <div style="color: var(--text-muted); margin-top: 8px;">Fetching file from Hugging Face...</div>
       </div>
@@ -80,7 +80,7 @@ export async function openPreviewModal(file) {
         decryptedBuffer = await decryptBuffer(rawBuffer, state.passphrase);
       } catch (decErr) {
         previewBody.innerHTML = `
-          <div style="text-align: center; color: var(--accent-rose);">
+          <div style="text-align: center; color: #DC2626;">
             <div style="font-size: 2.5rem; margin-bottom: 8px;">❌</div>
             <h3 style="margin-bottom: 6px;">Decryption Failed</h3>
             <p style="font-size: 0.85rem;">Incorrect vault passphrase or corrupted binary.</p>
@@ -92,7 +92,6 @@ export async function openPreviewModal(file) {
       decryptedBuffer = rawBuffer;
     }
 
-    // Render decrypted content
     renderContent(previewBody, decryptedBuffer, category, cleanName);
     downloadBtn.disabled = false;
 
@@ -108,7 +107,7 @@ export async function openPreviewModal(file) {
 
   } catch (err) {
     previewBody.innerHTML = `
-      <div style="text-align: center; color: var(--accent-rose);">
+      <div style="text-align: center; color: #DC2626;">
         <div style="font-size: 2.5rem; margin-bottom: 8px;">⚠️</div>
         <h3>Error Loading File</h3>
         <p style="font-size: 0.85rem; margin-top: 4px;">${err.message}</p>
@@ -116,7 +115,6 @@ export async function openPreviewModal(file) {
     `;
   }
 
-  // Handle Delete
   deleteBtn.addEventListener('click', async () => {
     if (!confirm(`Are you sure you want to permanently delete "${file.name}" from Hugging Face?`)) {
       return;
@@ -165,7 +163,7 @@ function renderContent(container, buffer, category, filename) {
     try {
       const text = decoder.decode(buffer);
       container.innerHTML = `
-        <pre style="width: 100%; max-height: 380px; overflow: auto; background: #090D16; padding: 14px; border-radius: var(--radius-sm); font-family: monospace; font-size: 0.85rem; color: #E2E8F0; text-align: left; white-space: pre-wrap;">${escapeHtml(text)}</pre>
+        <pre style="width: 100%; max-height: 380px; overflow: auto; background: #FFFFFF; border: 1px solid var(--border-color); padding: 14px; border-radius: var(--radius-sm); font-family: monospace; font-size: 0.85rem; color: #0F172A; text-align: left; white-space: pre-wrap;">${escapeHtml(text)}</pre>
       `;
     } catch {
       container.innerHTML = `<div style="color: var(--text-muted);">Binary file preview unavailable. Click Download to save file.</div>`;

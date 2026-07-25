@@ -223,7 +223,7 @@ export function initGlobalDragAndDrop() {
     overlay.id = 'global-drag-overlay';
     overlay.style.position = 'fixed';
     overlay.style.inset = '0';
-    overlay.style.background = 'rgba(15, 23, 42, 0.85)';
+    overlay.style.background = 'rgba(255, 255, 255, 0.95)';
     overlay.style.backdropFilter = 'blur(16px)';
     overlay.style.zIndex = '500';
     overlay.style.display = 'none';
@@ -231,9 +231,10 @@ export function initGlobalDragAndDrop() {
     overlay.style.alignItems = 'center';
     overlay.style.justifyContent = 'center';
     overlay.style.border = '4px dashed var(--accent-primary)';
+    overlay.style.color = 'var(--text-main)';
     overlay.innerHTML = `
       <div style="font-size: 5rem; margin-bottom: 16px;">📥</div>
-      <h1 style="font-family: var(--font-heading); font-size: 2rem;">Drop files to upload to Personal Vault</h1>
+      <h1 style="font-family: var(--font-heading); font-size: 2rem; color: var(--text-main);">Drop files to upload to Personal Vault</h1>
       <p style="color: var(--text-muted); margin-top: 8px;">Upload to ${state.currentPath ? state.currentPath : 'Home (Root)'}</p>
     `;
     document.body.appendChild(overlay);

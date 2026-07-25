@@ -81,11 +81,18 @@ export async function openPreviewModal(file) {
       } catch (decErr) {
         previewBody.innerHTML = `
           <div style="text-align: center; color: #DC2626;">
-            <div style="font-size: 2.5rem; margin-bottom: 8px;">❌</div>
-            <h3 style="margin-bottom: 6px;">Decryption Failed</h3>
-            <p style="font-size: 0.85rem;">Incorrect vault passphrase or corrupted binary.</p>
+            <div style="font-size: 2.5rem; margin-bottom: 8px;">🔒</div>
+            <h3 style="margin-bottom: 6px; color: var(--text-main);">Decryption Failed</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">
+              This file was encrypted using a different passphrase key.
+            </p>
+            <button class="btn btn-primary" id="btn-reenter-pass" style="font-size: 0.85rem;">🔑 Enter Matching Passphrase</button>
           </div>
         `;
+        previewBody.querySelector('#btn-reenter-pass')?.addEventListener('click', () => {
+          modal.remove();
+          openAuthModal();
+        });
         return;
       }
     } else {

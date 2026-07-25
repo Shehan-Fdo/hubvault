@@ -1,12 +1,58 @@
 import { state } from '../services/state.js';
 import { formatBytes, getFileCategory, isEncryptedFileName, getCleanFileName } from '../services/format.js';
 import { parseFolderPath, getFolderContents } from '../services/pathUtils.js';
+import { decryptBuffer } from '../services/crypto.js';
 import { openPreviewModal } from './filePreview.js';
 import { openUploadModal } from './uploadModal.js';
 import { openAuthModal } from './authModal.js';
 import { showContextMenu } from './contextMenu.js';
-import { deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
+import { downloadFileFromHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
 import { showToast } from './toast.js';
+
+export async function triggerDirectDownload(file) {
+  if (!state.accessToken || !state.repoName) {
+    openAuthModal();
+    return;
+  }
+
+  const cleanName = getCleanFileName(file.name);
+  const encrypted = isEncryptedFileName(file.name);
+
+  if (encrypted && !state.passphrase) {
+    showToast('Vault passphrase required to decrypt file!', 'error');
+    openAuthModal();
+    return;
+  }
+
+  showToast(`Downloading ${cleanName}...`, 'info');
+
+  try {
+    const rawBuffer = await downloadFileFromHF(state.accessToken, state.repoName, file.path);
+    let finalBuffer = rawBuffer;
+
+    if (encrypted) {
+      try {
+        finalBuffer = await decryptBuffer(rawBuffer, state.passphrase);
+      } catch (err) {
+        showToast('Decryption failed! Mismatched vault passphrase key.', 'error');
+        openAuthModal();
+        return;
+      }
+    }
+
+    const blob = new Blob([finalBuffer]);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = cleanName;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    showToast(`Downloaded ${cleanName}`, 'success');
+  } catch (err) {
+    showToast(`Download failed: ${err.message}`, 'error');
+  }
+}
 
 export function renderFileGrid(container) {
   if (!state.accessToken || !state.repoName) {
@@ -138,10 +184,11 @@ export function renderFileGrid(container) {
                   </div>
                 </div>
                 
-                <div style="display: flex; align-items: center; gap: 16px; flex-shrink: 0; margin-left: 16px;">
+                <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0; margin-left: 16px;">
                   ${encrypted ? '<span class="lock-badge" style="padding: 2px 7px; font-size: 0.72rem;">🔒 AES-256</span>' : ''}
                   <span style="font-size: 0.82rem; color: var(--text-subtle); min-width: 70px; text-align: right;">${formatBytes(file.size)}</span>
-                  <button class="icon-btn btn-ctx-menu" data-index="${idx}" style="width: 28px; height: 28px; border: none; background: transparent; color: var(--text-subtle);">⋮</button>
+                  <button class="icon-btn btn-row-download" data-index="${idx}" title="Download File" style="width: 28px; height: 28px; font-size: 0.85rem;">⬇️</button>
+                  <button class="icon-btn btn-ctx-menu" data-index="${idx}" title="More Actions" style="width: 28px; height: 28px; border: none; background: transparent; color: var(--text-subtle);">⋮</button>
                 </div>
               </div>
             `;
@@ -156,6 +203,7 @@ export function renderFileGrid(container) {
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   ${encrypted ? '<span class="lock-badge">🔒</span>' : ''}
+                  <button class="icon-btn btn-row-download" data-index="${idx}" title="Download File" style="width: 28px; height: 28px; font-size: 0.85rem;">⬇️</button>
                   <button class="icon-btn btn-ctx-menu" data-index="${idx}" style="width: 28px; height: 28px;">⋮</button>
                 </div>
               </div>
@@ -202,7 +250,7 @@ export function renderFileGrid(container) {
 
   container.querySelectorAll('.file-card-item, .list-row-item').forEach(card => {
     card.addEventListener('click', (e) => {
-      if (e.target.closest('.file-select-chk') || e.target.closest('.btn-ctx-menu')) return;
+      if (e.target.closest('.file-select-chk') || e.target.closest('.btn-ctx-menu') || e.target.closest('.btn-row-download')) return;
       const idx = parseInt(card.dataset.index);
       const file = folderContents.files[idx];
       openPreviewModal(file);
@@ -213,6 +261,16 @@ export function renderFileGrid(container) {
       const idx = parseInt(card.dataset.index);
       const file = folderContents.files[idx];
       showContextMenu(e.clientX, e.clientY, file);
+    });
+  });
+
+  // Direct download button click
+  container.querySelectorAll('.btn-row-download').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = parseInt(btn.dataset.index);
+      const file = folderContents.files[idx];
+      triggerDirectDownload(file);
     });
   });
 

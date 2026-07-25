@@ -2,6 +2,7 @@ import { state } from '../services/state.js';
 import { isEncryptedFileName, getCleanFileName, getFileCategory, formatBytes } from '../services/format.js';
 import { decryptBuffer } from '../services/crypto.js';
 import { downloadFileFromHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
+import { triggerDirectDownload } from './fileGrid.js';
 import { showToast } from './toast.js';
 import { openAuthModal } from './authModal.js';
 
@@ -16,6 +17,10 @@ export async function openPreviewModal(file) {
   const cleanName = getCleanFileName(file.name);
   const encrypted = isEncryptedFileName(file.name);
   const category = getFileCategory(file.name);
+  const ext = cleanName.split('.').pop().toLowerCase();
+
+  const nonPreviewableExts = ['zip', 'rar', '7z', 'tar', 'gz', 'xz', 'iso', 'img', 'exe', 'dmg', 'bin', 'deb', 'rpm', 'apk'];
+  const isNonPreviewable = nonPreviewableExts.includes(ext) || (file.size > 20 * 1024 * 1024 && category !== 'image' && category !== 'media');
 
   modal.innerHTML = `
     <div class="modal-card" style="max-width: 720px; width: 90%;">
@@ -27,9 +32,23 @@ export async function openPreviewModal(file) {
         <button class="icon-btn" id="btn-close-preview">✕</button>
       </div>
 
-      <div id="preview-body" style="min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F8FAFC; border-radius: var(--radius-md); border: 1px solid var(--border-color); padding: 20px; overflow: hidden; margin-bottom: 20px;">
-        <div style="animation: spin 1s linear infinite; font-size: 2rem;">⌛</div>
-        <div style="color: var(--text-muted); margin-top: 8px;">Fetching file from Hugging Face...</div>
+      <div id="preview-body" style="min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F8FAFC; border-radius: var(--radius-md); border: 1px solid var(--border-color); padding: 20px; overflow: hidden; margin-bottom: 20px;">
+        ${isNonPreviewable ? `
+          <div style="text-align: center; padding: 20px 10px;">
+            <div style="font-size: 3.5rem; margin-bottom: 12px;">📦</div>
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">${cleanName}</h3>
+            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
+              Binary Payload / Archive (${formatBytes(file.size)})
+            </div>
+            <p style="font-size: 0.8rem; color: var(--text-subtle); margin-bottom: 20px;">
+              Direct download available with automatic AES-256 decryption.
+            </p>
+            <button class="btn btn-primary" id="btn-direct-modal-dl">⬇️ Start File Download</button>
+          </div>
+        ` : `
+          <div style="animation: spin 1s linear infinite; font-size: 2rem;">⌛</div>
+          <div style="color: var(--text-muted); margin-top: 8px;">Fetching file from Hugging Face...</div>
+        `}
       </div>
 
       <div style="display: flex; align-items: center; justify-content: space-between;">
@@ -38,7 +57,7 @@ export async function openPreviewModal(file) {
         </div>
         <div style="display: flex; gap: 10px;">
           <button class="btn btn-danger" id="btn-delete-file">🗑️ Delete</button>
-          <button class="btn btn-primary" id="btn-download-file" disabled>💾 Download</button>
+          <button class="btn btn-primary" id="btn-download-file" ${isNonPreviewable ? '' : 'disabled'}>💾 Download</button>
         </div>
       </div>
     </div>
@@ -53,11 +72,46 @@ export async function openPreviewModal(file) {
 
   closeBtn.addEventListener('click', () => modal.remove());
 
-  let rawBuffer = null;
-  let decryptedBuffer = null;
+  // Handle direct download button inside modal
+  const directDlBtn = modal.querySelector('#btn-direct-modal-dl');
+  if (directDlBtn) {
+    directDlBtn.addEventListener('click', () => {
+      modal.remove();
+      triggerDirectDownload(file);
+    });
+  }
 
+  downloadBtn.addEventListener('click', () => {
+    modal.remove();
+    triggerDirectDownload(file);
+  });
+
+  // If binary archive or large file, skip downloading preview payload
+  if (isNonPreviewable) {
+    deleteBtn.addEventListener('click', async () => {
+      if (!confirm(`Permanently delete "${file.name}" from Hugging Face?`)) return;
+      deleteBtn.disabled = true;
+      deleteBtn.innerText = 'Deleting...';
+      try {
+        await deleteFileFromHF(state.accessToken, state.repoName, file.path);
+        showToast(`Deleted ${cleanName}`, 'success');
+        modal.remove();
+        state.setLoading(true);
+        const files = await fetchFileList(state.accessToken, state.repoName);
+        state.setFiles(files);
+      } catch (err) {
+        showToast(`Delete failed: ${err.message}`, 'error');
+        deleteBtn.disabled = false;
+        deleteBtn.innerText = '🗑️ Delete';
+      }
+    });
+    return;
+  }
+
+  // Fetch payload for previewable files (images, text, code, media)
   try {
-    rawBuffer = await downloadFileFromHF(state.accessToken, state.repoName, file.path);
+    const rawBuffer = await downloadFileFromHF(state.accessToken, state.repoName, file.path);
+    let decryptedBuffer = null;
 
     if (encrypted) {
       if (!state.passphrase) {
@@ -69,7 +123,7 @@ export async function openPreviewModal(file) {
             <button class="btn btn-primary" id="btn-unlock-pass">Unlock Vault Passphrase</button>
           </div>
         `;
-        previewBody.querySelector('#btn-unlock-pass').addEventListener('click', () => {
+        previewBody.querySelector('#btn-unlock-pass')?.addEventListener('click', () => {
           modal.remove();
           openAuthModal();
         });
@@ -102,16 +156,6 @@ export async function openPreviewModal(file) {
     renderContent(previewBody, decryptedBuffer, category, cleanName);
     downloadBtn.disabled = false;
 
-    downloadBtn.addEventListener('click', () => {
-      const blob = new Blob([decryptedBuffer]);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = cleanName;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
   } catch (err) {
     previewBody.innerHTML = `
       <div style="text-align: center; color: #DC2626;">
@@ -123,9 +167,7 @@ export async function openPreviewModal(file) {
   }
 
   deleteBtn.addEventListener('click', async () => {
-    if (!confirm(`Are you sure you want to permanently delete "${file.name}" from Hugging Face?`)) {
-      return;
-    }
+    if (!confirm(`Permanently delete "${file.name}" from Hugging Face?`)) return;
     deleteBtn.disabled = true;
     deleteBtn.innerText = 'Deleting...';
     try {

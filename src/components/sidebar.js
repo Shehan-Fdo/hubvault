@@ -2,9 +2,9 @@ import { state } from '../services/state.js';
 import { formatBytes, getFileCategory } from '../services/format.js';
 import { openUploadModal } from './uploadModal.js';
 import { openAuthModal } from './authModal.js';
-import { openCreateFolderModal } from './createFolderModal.js';
-
+export function renderSidebar(container) {
   const trashedCount = state.files.filter(f => f && typeof f.path === 'string' && f.path.startsWith('.trash/')).length;
+
 
   const categories = [
     { id: 'all', name: 'All Files', icon: '📁' },

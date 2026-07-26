@@ -75,15 +75,22 @@ export async function uploadFileToHF(accessToken, repoName, filePath, contentBlo
   });
 }
 
-export async function uploadFileWithProgressHF(accessToken, repoName, filePath, contentBlob, onProgress) {
+export async function uploadFileWithProgressHF(accessToken, repoName, filePath, contentBlob, onProgress, abortSignal) {
   const repo = { type: 'dataset', name: repoName };
   const credentials = { accessToken };
+
+  if (abortSignal && abortSignal.aborted) {
+    const err = new Error('Upload cancelled');
+    err.name = 'AbortError';
+    throw err;
+  }
 
   try {
     for await (const event of uploadFilesWithProgress({
       repo,
       credentials,
       accessToken,
+      abortSignal,
       files: [
         {
           path: filePath,
@@ -92,15 +99,23 @@ export async function uploadFileWithProgressHF(accessToken, repoName, filePath, 
       ],
       commitTitle: `Upload ${filePath} via Personal Storage`
     })) {
+      if (abortSignal && abortSignal.aborted) {
+        const err = new Error('Upload cancelled');
+        err.name = 'AbortError';
+        throw err;
+      }
       if (onProgress) {
         onProgress(event);
       }
     }
   } catch (err) {
+    if (abortSignal && abortSignal.aborted) throw err;
+    if (err && err.name === 'AbortError') throw err;
     await uploadFiles({
       repo,
       credentials,
       accessToken,
+      abortSignal,
       files: [{ path: filePath, content: contentBlob }],
       commitTitle: `Upload ${filePath} via Personal Storage`
     });
@@ -125,8 +140,15 @@ export async function downloadFileFromHF(accessToken, repoName, filePath) {
   return await response.arrayBuffer();
 }
 
-export function downloadFileWithProgressHF(accessToken, repoName, filePath, knownSize, onProgress) {
+export function downloadFileWithProgressHF(accessToken, repoName, filePath, knownSize, onProgress, abortSignal) {
   return new Promise((resolve, reject) => {
+    if (abortSignal && abortSignal.aborted) {
+      const err = new Error('Download cancelled');
+      err.name = 'AbortError';
+      reject(err);
+      return;
+    }
+
     if (typeof XMLHttpRequest === 'undefined') {
       downloadFileFromHF(accessToken, repoName, filePath)
         .then(buffer => {
@@ -145,6 +167,15 @@ export function downloadFileWithProgressHF(accessToken, repoName, filePath, know
       xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
     }
     xhr.responseType = 'arraybuffer';
+
+    if (abortSignal) {
+      abortSignal.addEventListener('abort', () => {
+        xhr.abort();
+        const err = new Error('Download cancelled');
+        err.name = 'AbortError';
+        reject(err);
+      });
+    }
 
     if (onProgress) {
       onProgress({ loaded: 0, total: knownSize || 1, percent: 1 });
@@ -173,7 +204,11 @@ export function downloadFileWithProgressHF(accessToken, repoName, filePath, know
     };
 
     xhr.onerror = () => reject(new Error('Network error during file download'));
-    xhr.onabort = () => reject(new Error('File download aborted'));
+    xhr.onabort = () => {
+      const err = new Error('File download aborted');
+      err.name = 'AbortError';
+      reject(err);
+    };
 
     xhr.send();
   });

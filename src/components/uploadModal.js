@@ -239,6 +239,7 @@ export function renderUploadModal(initialFiles = []) {
 
     for (const file of filesToUpload) {
       const taskId = `ul_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+      const controller = new AbortController();
       
       const relPath = file.customRelativePath || file.webkitRelativePath || file.name;
       let targetPath = relPath;
@@ -258,14 +259,25 @@ export function renderUploadModal(initialFiles = []) {
         percent: 0,
         status: 'in_progress',
         speed: 0,
-        eta: 0
+        eta: 0,
+        abortController: controller
       });
 
       try {
         let contentBuffer = await file.arrayBuffer();
 
+        if (controller.signal.aborted) {
+          state.updateTransferTask(taskId, { status: 'cancelled' });
+          continue;
+        }
+
         if (shouldEncrypt) {
           contentBuffer = await encryptBuffer(contentBuffer, state.passphrase);
+        }
+
+        if (controller.signal.aborted) {
+          state.updateTransferTask(taskId, { status: 'cancelled' });
+          continue;
         }
 
         const blob = new Blob([contentBuffer]);
@@ -277,6 +289,7 @@ export function renderUploadModal(initialFiles = []) {
           fullPath,
           blob,
           (progressEvent) => {
+            if (controller.signal.aborted) return;
             const total = (progressEvent && typeof progressEvent.total === 'number') ? progressEvent.total : blob.size;
             let loaded = (progressEvent && typeof progressEvent.loaded === 'number') ? progressEvent.loaded : blob.size;
             if (progressEvent && typeof progressEvent.progress === 'number') {
@@ -293,22 +306,30 @@ export function renderUploadModal(initialFiles = []) {
               speed: metrics.speedBytesPerSec,
               eta: metrics.etaSeconds
             });
-          }
+          },
+          controller.signal
         );
 
-        state.updateTransferTask(taskId, {
-          loaded: blob.size,
-          total: blob.size,
-          percent: 100,
-          status: 'completed'
-        });
+        if (!controller.signal.aborted) {
+          state.updateTransferTask(taskId, {
+            loaded: blob.size,
+            total: blob.size,
+            percent: 100,
+            status: 'completed'
+          });
+        }
 
       } catch (err) {
-        state.updateTransferTask(taskId, {
-          status: 'error',
-          error: err.message
-        });
-        showToast(`Failed uploading ${file.name}: ${err.message}`, 'error');
+        if (controller.signal.aborted || err.name === 'AbortError' || err.message?.includes('cancelled') || err.message?.includes('aborted')) {
+          state.updateTransferTask(taskId, { status: 'cancelled' });
+          showToast(`Cancelled upload of ${file.name}`, 'info');
+        } else {
+          state.updateTransferTask(taskId, {
+            status: 'error',
+            error: err.message
+          });
+          showToast(`Failed uploading ${file.name}: ${err.message}`, 'error');
+        }
       }
     }
 

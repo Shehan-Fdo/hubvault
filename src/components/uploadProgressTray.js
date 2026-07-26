@@ -49,11 +49,14 @@ export function renderUploadProgressTray() {
           <span>${titleText}</span>
           <span style="font-size: 0.75rem; color: var(--text-subtle);">(${completedTransfers.length}/${totalTasks})</span>
         </div>
-        <div style="display: flex; gap: 6px;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          ${activeTransfers.length > 0 ? `
+            <button class="btn btn-secondary" id="btn-cancel-all-tasks" style="padding: 2px 8px; font-size: 0.72rem; color: #DC2626; border-color: #FECACA;" title="Cancel all active transfers">Cancel All</button>
+          ` : ''}
           <button class="icon-btn" id="btn-minimize-tray" style="width: 24px; height: 24px; font-size: 0.8rem;">
             ${state.isUploadTrayMinimized ? '▲' : '▼'}
           </button>
-          <button class="icon-btn" id="btn-clear-tray" style="width: 24px; height: 24px; font-size: 0.8rem;">✕</button>
+          <button class="icon-btn" id="btn-clear-tray" style="width: 24px; height: 24px; font-size: 0.8rem;" title="Close & clear finished">✕</button>
         </div>
       </div>
 
@@ -70,30 +73,44 @@ export function renderUploadProgressTray() {
 
           ${state.transferQueue.map(task => {
             const isDone = task.status === 'completed';
-            const isDecrypting = !isDone && task.type === 'download' && task.percent >= 100;
-            const isCommitting = !isDone && task.type === 'upload' && task.percent >= 100;
+            const isCancelled = task.status === 'cancelled';
+            const isError = task.status === 'error';
+            const isDecrypting = !isDone && !isCancelled && task.type === 'download' && task.percent >= 100;
+            const isCommitting = !isDone && !isCancelled && task.type === 'upload' && task.percent >= 100;
             
             let labelText = `${task.percent}%`;
             if (isDone) labelText = 'Done ✓';
+            else if (isCancelled) labelText = 'Cancelled 🛑';
+            else if (isError) labelText = 'Failed ⚠️';
             else if (isDecrypting) labelText = 'Decrypting...';
             else if (isCommitting) labelText = 'Committing...';
 
-            const labelColor = isDone ? '#16A34A' : ((isDecrypting || isCommitting) ? '#2563EB' : 'var(--accent-primary)');
+            let labelColor = 'var(--accent-primary)';
+            if (isDone) labelColor = '#16A34A';
+            else if (isCancelled) labelColor = '#64748B';
+            else if (isError) labelColor = '#DC2626';
+            else if (isDecrypting || isCommitting) labelColor = '#2563EB';
+
             const typeIcon = task.type === 'download' ? '⬇️' : '📤';
 
             return `
               <div style="font-size: 0.8rem; background: #F8FAFC; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-                <div style="display: flex; justify-content: space-between; font-weight: 500; margin-bottom: 4px;">
-                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 500; margin-bottom: 4px;">
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;" title="${task.name}">
                     ${typeIcon} ${task.name}
                   </span>
-                  <span style="color: ${labelColor}; font-weight: 600;">
-                    ${labelText}
-                  </span>
+                  <div style="display: flex; align-items: center; gap: 4px;">
+                    <span style="color: ${labelColor}; font-weight: 600;">
+                      ${labelText}
+                    </span>
+                    ${task.status === 'in_progress' ? `
+                      <button class="icon-btn btn-cancel-task" data-id="${task.id}" title="Cancel this transfer" style="width: 20px; height: 20px; font-size: 0.75rem; color: #DC2626; padding: 0;">🚫</button>
+                    ` : ''}
+                  </div>
                 </div>
 
                 <div style="width: 100%; height: 4px; background: #E2E8F0; border-radius: var(--radius-full); overflow: hidden;">
-                  <div style="height: 100%; width: ${task.percent}%; background: ${labelColor}; transition: width 0.2s ease;"></div>
+                  <div style="height: 100%; width: ${isCancelled ? 0 : task.percent}%; background: ${labelColor}; transition: width 0.2s ease;"></div>
                 </div>
 
                 ${task.status === 'in_progress' && !isDecrypting && !isCommitting ? `
@@ -121,5 +138,18 @@ export function renderUploadProgressTray() {
 
   tray.querySelector('#btn-clear-tray').addEventListener('click', () => {
     state.clearCompletedTransfers();
+  });
+
+  tray.querySelector('#btn-cancel-all-tasks')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.cancelAllTransfers();
+  });
+
+  tray.querySelectorAll('.btn-cancel-task').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = e.currentTarget.dataset.id;
+      state.cancelTransferTask(id);
+    });
   });
 }

@@ -211,6 +211,29 @@ class AppState {
     }
   }
 
+  cancelTransferTask(id) {
+    const task = this.transferQueue.find(t => t.id === id);
+    if (task && task.status === 'in_progress') {
+      if (task.abortController) {
+        try { task.abortController.abort(); } catch {}
+      }
+      task.status = 'cancelled';
+      this.notify();
+    }
+  }
+
+  cancelAllTransfers() {
+    this.transferQueue.forEach(task => {
+      if (task.status === 'in_progress') {
+        if (task.abortController) {
+          try { task.abortController.abort(); } catch {}
+        }
+        task.status = 'cancelled';
+      }
+    });
+    this.notify();
+  }
+
   toggleUploadTrayMinimized() {
     this.isUploadTrayMinimized = !this.isUploadTrayMinimized;
     this.notify();

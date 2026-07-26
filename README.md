@@ -15,8 +15,9 @@ A modern, high-performance personal cloud storage web application powered by pri
   - Files encrypted in browser with AES-256-GCM using Web Crypto API (`crypto.subtle`).
   - Key derived via PBKDF2 with SHA-256 (210,000 iterations - OWASP/NIST standard).
   - Hugging Face servers only store encrypted binary payloads (`.enc`). Passphrase never leaves local client memory.
-- **📊 Real-time Upload Progress Tray**:
+- **📊 Real-time Upload Progress Tray & Cancellation**:
   - Floating bottom-right tray showing live upload percentage, transfer speed (KB/s, MB/s), remaining ETA time per file and batch progress bar.
+  - **🚫 Transfer Cancellation**: Cancel active uploads mid-flight per file (`🚫`) or abort entire batch (`Cancel All`) via `AbortController` signal integration.
 - **📁 Folder Navigation & Hierarchy**:
   - Create nested directories and navigate via path breadcrumbs (`Home / Documents / Work`).
   - Folder context menu options: Open folder, Move folder (and contents) to Trash, Restore folder, Delete folder permanently.

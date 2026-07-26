@@ -65,12 +65,17 @@ A modern, high-performance personal cloud storage web application powered by pri
    npm run dev
    ```
 
-3. Run automated test suite:
+3. Run automated unit test suite:
    ```bash
    npm test
    ```
 
-4. Build production bundle:
+4. Run automated E2E browser test suite:
+   ```bash
+   node tests/e2e_browser_test.js
+   ```
+
+5. Build production bundle:
    ```bash
    npm run build
    ```

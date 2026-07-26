@@ -7,6 +7,7 @@ import { initGlobalDragAndDrop } from './components/uploadModal.js';
 import { verifyTokenAndRepo, fetchFileList } from './services/hfStorage.js';
 
 function initApp() {
+  window.state = state;
   const sidebarContainer = document.getElementById('sidebar-container');
   const navbarContainer = document.getElementById('navbar-container');
   const mainContentContainer = document.getElementById('main-content') || document.getElementById('file-grid-container');

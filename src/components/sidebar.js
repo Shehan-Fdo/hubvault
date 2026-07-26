@@ -1,6 +1,7 @@
 import { state } from '../services/state.js';
 import { formatBytes, getFileCategory } from '../services/format.js';
 import { openUploadModal } from './uploadModal.js';
+import { openCreateFolderModal } from './createFolderModal.js';
 import { openAuthModal } from './authModal.js';
 export function renderSidebar(container) {
   const trashedCount = state.files.filter(f => f && typeof f.path === 'string' && f.path.startsWith('.trash/')).length;

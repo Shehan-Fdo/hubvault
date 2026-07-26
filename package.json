@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/all.test.js tests/trash.test.js tests/autoDebugger.test.js",
+    "test": "node --test tests/all.test.js tests/trash.test.js tests/autoDebugger.test.js && node tests/e2e_browser_test.js",
     "test:e2e": "node tests/e2e_browser_test.js"
 
   },

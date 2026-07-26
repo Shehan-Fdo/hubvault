@@ -8,6 +8,7 @@ import { triggerDirectDownload } from './fileGrid.js';
 import { showConfirmModal } from './confirmModal.js';
 
 export function showContextMenu(x, y, file) {
+  if (!file || typeof file !== 'object' || !file.path) return;
   let menu = document.getElementById('context-menu');
   if (menu) menu.remove();
 

@@ -4,7 +4,8 @@ import { openUploadModal } from './uploadModal.js';
 import { openAuthModal } from './authModal.js';
 import { openCreateFolderModal } from './createFolderModal.js';
 
-export function renderSidebar(container) {
+  const trashedCount = state.files.filter(f => f && typeof f.path === 'string' && f.path.startsWith('.trash/')).length;
+
   const categories = [
     { id: 'all', name: 'All Files', icon: '📁' },
     { id: 'starred', name: 'Starred Vault', icon: '⭐' },
@@ -12,8 +13,10 @@ export function renderSidebar(container) {
     { id: 'document', name: 'Documents', icon: '📄' },
     { id: 'media', name: 'Audio & Video', icon: '🎵' },
     { id: 'code', name: 'Code & Scripts', icon: '💻' },
-    { id: 'other', name: 'Other Files', icon: '📦' }
+    { id: 'other', name: 'Other Files', icon: '📦' },
+    { id: 'trash', name: 'Recycle Bin', icon: '🗑️' }
   ];
+
 
   let totalBytes = 0;
   let categoryBytes = { image: 0, document: 0, media: 0, code: 0, other: 0 };
@@ -55,6 +58,12 @@ export function renderSidebar(container) {
               ${state.starredPaths.size}
             </span>
           ` : ''}
+          ${cat.id === 'trash' && trashedCount > 0 ? `
+            <span style="margin-left: auto; background: #FEE2E2; color: #DC2626; padding: 2px 8px; border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 600;">
+              ${trashedCount}
+            </span>
+          ` : ''}
+
         </button>
       `).join('')}
     </nav>

@@ -91,3 +91,30 @@ export function getFolderContents(files, currentPath = '') {
     files: directFiles
   };
 }
+
+export function isTrashPath(path) {
+  if (!path || typeof path !== 'string') return false;
+  return path.startsWith('.trash/');
+}
+
+export function toTrashPath(path) {
+  if (!path || typeof path !== 'string') return '';
+  if (isTrashPath(path)) return path;
+  return `.trash/${path}`;
+}
+
+export function fromTrashPath(trashPath) {
+  if (!trashPath || typeof trashPath !== 'string') return '';
+  if (!isTrashPath(trashPath)) return trashPath;
+  return trashPath.slice(7); // remove '.trash/'
+}
+
+export function filterTrashFiles(files, isTrashMode = false) {
+  const safeFiles = Array.isArray(files) ? files : [];
+  return safeFiles.filter(file => {
+    if (!file || typeof file.path !== 'string') return false;
+    const isTrash = isTrashPath(file.path);
+    return isTrashMode ? isTrash : !isTrash;
+  });
+}
+

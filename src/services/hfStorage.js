@@ -191,3 +191,11 @@ export async function deleteFileFromHF(accessToken, repoName, filePath) {
     commitTitle: `Delete ${filePath} via Personal Storage`
   });
 }
+
+export async function moveFileInHF(accessToken, repoName, oldPath, newPath) {
+  const fileBuffer = await downloadFileFromHF(accessToken, repoName, oldPath);
+  const blob = new Blob([fileBuffer]);
+  await uploadFileToHF(accessToken, repoName, newPath, blob);
+  await deleteFileFromHF(accessToken, repoName, oldPath);
+}
+

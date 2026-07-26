@@ -1,14 +1,15 @@
 import { state } from '../services/state.js';
 import { formatBytes, getFileCategory, isEncryptedFileName, getCleanFileName } from '../services/format.js';
-import { parseFolderPath, getFolderContents, calculateProgress } from '../services/pathUtils.js';
+import { parseFolderPath, getFolderContents, calculateProgress, isTrashPath, toTrashPath, fromTrashPath } from '../services/pathUtils.js';
 import { decryptBuffer } from '../services/crypto.js';
 import { openPreviewModal } from './filePreview.js';
 import { openUploadModal } from './uploadModal.js';
 import { openAuthModal } from './authModal.js';
 import { showContextMenu } from './contextMenu.js';
 import { showConfirmModal } from './confirmModal.js';
-import { downloadFileWithProgressHF, deleteFileFromHF, fetchFileList } from '../services/hfStorage.js';
+import { downloadFileWithProgressHF, deleteFileFromHF, moveFileInHF, fetchFileList } from '../services/hfStorage.js';
 import { showToast } from './toast.js';
+
 
 export async function triggerDirectDownload(file) {
   if (!state.accessToken || !state.repoName) {
@@ -130,6 +131,8 @@ export function renderFileGrid(container) {
 
   const isMultiSelectActive = state.selectedFilePaths.size > 0;
 
+  const isTrashCategory = state.currentCategory === 'trash';
+
   container.innerHTML = `
     <!-- Path Breadcrumbs -->
     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
@@ -137,14 +140,21 @@ export function renderFileGrid(container) {
         ${breadcrumbs.map((crumb, idx) => `
           ${idx > 0 ? '<span style="color: var(--text-subtle);">/</span>' : ''}
           <button class="crumb-btn" data-path="${crumb.path}" style="background: none; border: none; color: ${idx === breadcrumbs.length - 1 ? 'var(--text-main)' : 'var(--accent-primary)'}; font-weight: ${idx === breadcrumbs.length - 1 ? '700' : '500'}; cursor: pointer; font-size: 0.9rem;">
-            ${idx === 0 ? '🏠 ' : ''}${crumb.name}
+            ${idx === 0 ? (isTrashCategory ? '🗑️ ' : '🏠 ') : ''}${isTrashCategory && idx === 0 ? 'Recycle Bin' : crumb.name}
           </button>
         `).join('')}
       </div>
 
-      <div class="view-controls">
-        <button class="icon-btn ${state.viewMode === 'grid' ? 'active' : ''}" id="btn-view-grid" title="Grid View">▦</button>
-        <button class="icon-btn ${state.viewMode === 'list' ? 'active' : ''}" id="btn-view-list" title="List View">≡</button>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        ${isTrashCategory && filteredFiles.length > 0 ? `
+          <button class="btn btn-danger" id="btn-empty-trash" style="padding: 6px 12px; font-size: 0.82rem;">
+            🗑️ Empty Trash
+          </button>
+        ` : ''}
+        <div class="view-controls">
+          <button class="icon-btn ${state.viewMode === 'grid' ? 'active' : ''}" id="btn-view-grid" title="Grid View">▦</button>
+          <button class="icon-btn ${state.viewMode === 'list' ? 'active' : ''}" id="btn-view-list" title="List View">≡</button>
+        </div>
       </div>
     </div>
 
@@ -155,8 +165,13 @@ export function renderFileGrid(container) {
           ✓ ${state.selectedFilePaths.size} item(s) selected
         </div>
         <div style="display: flex; gap: 8px;">
-          <button class="btn btn-secondary" id="btn-bulk-star" style="padding: 4px 10px; font-size: 0.78rem;">⭐ Toggle Star</button>
-          <button class="btn btn-danger" id="btn-bulk-delete" style="padding: 4px 10px; font-size: 0.78rem;">🗑️ Delete Selected</button>
+          ${isTrashCategory ? `
+            <button class="btn btn-secondary" id="btn-bulk-restore" style="padding: 4px 10px; font-size: 0.78rem;">♻️ Restore Selected</button>
+            <button class="btn btn-danger" id="btn-bulk-delete" style="padding: 4px 10px; font-size: 0.78rem;">🗑️ Delete Permanently</button>
+          ` : `
+            <button class="btn btn-secondary" id="btn-bulk-star" style="padding: 4px 10px; font-size: 0.78rem;">⭐ Toggle Star</button>
+            <button class="btn btn-danger" id="btn-bulk-delete" style="padding: 4px 10px; font-size: 0.78rem;">🗑️ Move to Trash</button>
+          `}
           <button class="btn btn-secondary" id="btn-clear-selection" style="padding: 4px 10px; font-size: 0.78rem;">✕ Clear</button>
         </div>
       </div>
@@ -164,12 +179,17 @@ export function renderFileGrid(container) {
 
     ${folderContents.folders.length === 0 && folderContents.files.length === 0 ? `
       <div style="text-align: center; padding: 60px 20px; background: #FFFFFF; border-radius: var(--radius-lg); border: 1px dashed var(--border-color); box-shadow: var(--shadow-sm);">
-        <div style="font-size: 3rem; margin-bottom: 12px;">📂</div>
-        <h3 style="font-size: 1.2rem; margin-bottom: 6px;">Folder is Empty</h3>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">Upload personal files/folders or create subfolders.</p>
-        <button class="btn btn-primary" id="btn-upload-empty">⚡ Upload File / Folder Here</button>
+        <div style="font-size: 3rem; margin-bottom: 12px;">${isTrashCategory ? '🗑️' : '📂'}</div>
+        <h3 style="font-size: 1.2rem; margin-bottom: 6px;">${isTrashCategory ? 'Recycle Bin is Empty' : 'Folder is Empty'}</h3>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">
+          ${isTrashCategory ? 'Deleted files will appear here before permanent removal.' : 'Upload personal files/folders or create subfolders.'}
+        </p>
+        ${!isTrashCategory ? `
+          <button class="btn btn-primary" id="btn-upload-empty">⚡ Upload File / Folder Here</button>
+        ` : ''}
       </div>
     ` : `
+
       <div class="${state.viewMode === 'grid' ? 'file-grid' : 'compact-file-list'}" style="${state.viewMode === 'list' ? 'background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm);' : ''}">
         
         <!-- Render Folders -->
@@ -339,28 +359,76 @@ export function renderFileGrid(container) {
     });
   });
 
+  container.querySelector('#btn-empty-trash')?.addEventListener('click', () => {
+    const trashedFiles = state.files.filter(f => f && typeof f.path === 'string' && f.path.startsWith('.trash/'));
+    showConfirmModal({
+      title: `Empty Recycle Bin (${trashedFiles.length} files)?`,
+      message: `Permanently remove all ${trashedFiles.length} file(s) in the Recycle Bin? This action cannot be undone.`,
+      confirmText: 'Empty Trash',
+      isDanger: true,
+      onConfirm: async () => {
+        state.setLoading(true);
+        for (const file of trashedFiles) {
+          try {
+            await deleteFileFromHF(state.accessToken, state.repoName, file.path);
+          } catch (err) {
+            console.error('Failed deleting trashed file:', err);
+          }
+        }
+        showToast('Emptied Recycle Bin', 'success');
+        const files = await fetchFileList(state.accessToken, state.repoName);
+        state.setFiles(files);
+      }
+    });
+  });
+
   container.querySelector('#btn-bulk-star')?.addEventListener('click', () => {
     state.selectedFilePaths.forEach(p => state.toggleStar(p));
     showToast('Toggled star for selected items', 'success');
   });
 
+  container.querySelector('#btn-bulk-restore')?.addEventListener('click', async () => {
+    const selected = Array.from(state.selectedFilePaths);
+    state.setLoading(true);
+    for (const filePath of selected) {
+      try {
+        const originalPath = fromTrashPath(filePath);
+        await moveFileInHF(state.accessToken, state.repoName, filePath, originalPath);
+      } catch (err) {
+        showToast(`Failed restoring ${filePath}: ${err.message}`, 'error');
+      }
+    }
+    showToast('Restored selected files', 'success');
+    state.clearSelection();
+    const files = await fetchFileList(state.accessToken, state.repoName);
+    state.setFiles(files);
+  });
+
   container.querySelector('#btn-bulk-delete')?.addEventListener('click', () => {
     const selected = Array.from(state.selectedFilePaths);
+    const inTrashView = state.currentCategory === 'trash';
     showConfirmModal({
-      title: `Delete ${selected.length} Selected File(s)?`,
-      message: `Permanently remove ${selected.length} file(s) from your Hugging Face storage repository?`,
-      confirmText: 'Delete Selected',
+      title: inTrashView ? `Delete ${selected.length} Selected File(s) Permanently?` : `Move ${selected.length} Selected File(s) to Trash?`,
+      message: inTrashView
+        ? `Permanently remove ${selected.length} file(s) from your Hugging Face storage repository?`
+        : `Move ${selected.length} selected file(s) to Recycle Bin?`,
+      confirmText: inTrashView ? 'Delete Permanently' : 'Move to Trash',
       isDanger: true,
       onConfirm: async () => {
         state.setLoading(true);
         for (const filePath of selected) {
           try {
-            await deleteFileFromHF(state.accessToken, state.repoName, filePath);
+            if (inTrashView) {
+              await deleteFileFromHF(state.accessToken, state.repoName, filePath);
+            } else {
+              const trashPath = toTrashPath(filePath);
+              await moveFileInHF(state.accessToken, state.repoName, filePath, trashPath);
+            }
           } catch (err) {
-            showToast(`Failed deleting ${filePath}: ${err.message}`, 'error');
+            showToast(`Failed operation on ${filePath}: ${err.message}`, 'error');
           }
         }
-        showToast('Deleted selected files', 'success');
+        showToast(inTrashView ? 'Permanently deleted selected files' : 'Moved selected files to Trash', 'success');
         state.clearSelection();
         const files = await fetchFileList(state.accessToken, state.repoName);
         state.setFiles(files);
@@ -372,3 +440,4 @@ export function renderFileGrid(container) {
     state.clearSelection();
   });
 }
+

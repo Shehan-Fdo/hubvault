@@ -27,8 +27,11 @@ A modern, high-performance personal cloud storage web application powered by pri
   - Multi-select checkboxes for bulk operations (Bulk Delete, Bulk Star).
   - Storage analytics breakdown in sidebar (Images %, Docs %, Media %, Code %).
   - Starred/Favorite files filter category.
+- **🗑️ Client-Side Recycle Bin**:
+  - Soft-delete files into `.trash/` bucket prefix. View, restore to original paths, or empty trash permanently.
 - **⚙️ Environment Configuration**:
   - Auto-login support via `.env` file (`VITE_HF_ACCESS_TOKEN`, `VITE_HF_REPO_NAME`). Passphrase managed securely in browser session memory.
+
 
 
 ---

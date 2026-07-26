@@ -1,4 +1,6 @@
 import { getFileCategory } from './format.js';
+import { isTrashPath } from './pathUtils.js';
+
 
 class AppState {
   constructor() {
@@ -174,13 +176,21 @@ class AppState {
   getFilteredFiles() {
     if (!Array.isArray(this.files)) return [];
 
+    const isTrashView = this.currentCategory === 'trash';
+
     return this.files.filter(file => {
       if (!file || typeof file.path !== 'string') return false;
+
+      const isTrash = isTrashPath(file.path);
+      if (isTrashView !== isTrash) return false;
+
       const fileName = file.name || file.path.split('/').pop() || '';
       
       const query = (this.searchQuery || '').toLowerCase();
       const matchesSearch = fileName.toLowerCase().includes(query) || file.path.toLowerCase().includes(query);
       if (!matchesSearch) return false;
+
+      if (isTrashView) return true;
 
       if (this.currentCategory === 'starred') {
         return this.starredPaths.has(file.path);
@@ -193,5 +203,6 @@ class AppState {
     });
   }
 }
+
 
 export const state = new AppState();

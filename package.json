@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/all.test.js tests/autoDebugger.test.js"
+    "test": "node --test tests/all.test.js tests/trash.test.js tests/autoDebugger.test.js"
+
   },
   "dependencies": {
     "@huggingface/hub": "^0.15.1",

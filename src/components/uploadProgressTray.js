@@ -42,6 +42,9 @@ export function renderUploadProgressTray() {
     titleText = '⬇️ Downloading files...';
   }
 
+  const totalSpeed = activeTransfers.reduce((acc, t) => acc + (t.speed || 0), 0);
+  const maxEta = activeTransfers.length > 0 ? Math.max(...activeTransfers.map(t => t.eta || 0)) : 0;
+
   tray.innerHTML = `
     <div style="background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); overflow: hidden; transition: all 0.3s ease;">
       <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #F8FAFC; border-bottom: 1px solid var(--border-color); cursor: pointer;" id="tray-header">
@@ -66,6 +69,13 @@ export function renderUploadProgressTray() {
             <span>Overall Batch Progress</span>
             <span>${overallPercent}% (${formatBytes(totalLoaded)} / ${formatBytes(totalSize)})</span>
           </div>
+
+          ${activeTransfers.length > 0 ? `
+            <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-subtle); margin-bottom: 2px;">
+              <span>⚡ Speed: <strong>${formatBytes(totalSpeed)}/s</strong></span>
+              <span>⏱️ ETA: <strong>${formatDuration(maxEta)}</strong></span>
+            </div>
+          ` : ''}
 
           <div style="width: 100%; height: 6px; background: #E2E8F0; border-radius: var(--radius-full); overflow: hidden; margin-bottom: 8px;">
             <div style="height: 100%; width: ${overallPercent}%; background: ${isAllCompleted ? '#16A34A' : 'var(--accent-primary)'}; transition: width 0.2s ease;"></div>
@@ -112,13 +122,6 @@ export function renderUploadProgressTray() {
                 <div style="width: 100%; height: 4px; background: #E2E8F0; border-radius: var(--radius-full); overflow: hidden;">
                   <div style="height: 100%; width: ${isCancelled ? 0 : task.percent}%; background: ${labelColor}; transition: width 0.2s ease;"></div>
                 </div>
-
-                ${task.status === 'in_progress' && !isDecrypting && !isCommitting ? `
-                  <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-subtle); margin-top: 4px;">
-                    <span>${formatBytes(task.speed || 0)}/s</span>
-                    <span>ETA: ${formatDuration(task.eta || 0)}</span>
-                  </div>
-                ` : ''}
               </div>
             `;
           }).join('')}

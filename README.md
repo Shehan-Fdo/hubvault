@@ -20,6 +20,7 @@ A modern, high-performance personal cloud storage web application powered by pri
 - **📁 Folder Navigation & Hierarchy**:
   - Create nested directories and navigate via path breadcrumbs (`Home / Documents / Work`).
   - Folder context menu options: Open folder, Move folder (and contents) to Trash, Restore folder, Delete folder permanently.
+  - **⚡ Single-Commit Atomic Batch Operations**: Moving folders, restoring folders, bulk file trashing, and emptying recycle bin execute in a **single atomic Git commit** to Hugging Face Hub instead of sequential individual file commits, making batch actions instant.
 - **📥 Global Drag-and-Drop**:
   - Drag files anywhere over the window to activate full-viewport drop overlay.
 - **🖼️ Unified Folders Grid & Files List Explorer**:

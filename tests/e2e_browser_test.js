@@ -106,6 +106,19 @@ async function runInteractiveChromeE2ETest() {
 
     // 3. Right-click context menu options on files and folders ('Move to Trash', 'Restore', 'Delete Permanently')
     console.log('5. Testing Right-Click Context Menu Options...');
+    const folderCard = await page.$('.folder-card-item');
+    if (folderCard) {
+      await folderCard.click({ button: 'right' });
+      const folderMenu = await page.$('#context-menu');
+      if (folderMenu) {
+        const folderTrashBtn = await page.$('#ctx-move-folder-trash');
+        if (folderTrashBtn) {
+          testReport.push('✔ Requirement 3f: Folder context menu triggered with \'Move Folder to Trash\' option.');
+        }
+        await page.click('body');
+      }
+    }
+
     const fileCard = await page.$('.file-card-item, .file-card');
     if (fileCard) {
       await fileCard.click({ button: 'right' });

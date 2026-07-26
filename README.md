@@ -19,11 +19,13 @@ A modern, high-performance personal cloud storage web application powered by pri
   - Floating bottom-right tray showing live upload percentage, transfer speed (KB/s, MB/s), remaining ETA time per file and batch progress bar.
 - **📁 Folder Navigation & Hierarchy**:
   - Create nested directories and navigate via path breadcrumbs (`Home / Documents / Work`).
+  - Folder context menu options: Open folder, Move folder (and contents) to Trash, Restore folder, Delete folder permanently.
 - **📥 Global Drag-and-Drop**:
   - Drag files anywhere over the window to activate full-viewport drop overlay.
-- **🖼️ Rich File Explorer & Previews**:
+- **🖼️ Unified Folders Grid & Files List Explorer**:
+  - Folders automatically displayed in clean Grid view at top; Files displayed in structured List view below.
   - On-the-fly decryption preview for images, audio/video playback, text/code syntax highlight.
-  - Right-click context menu (Preview, Download, Copy Hugging Face link, Star, Delete).
+  - Right-click context menu and action button (Preview, Download, Copy Hugging Face link, Star, Delete).
   - Multi-select checkboxes for bulk operations (Bulk Delete, Bulk Star).
   - Storage analytics breakdown in sidebar (Images %, Docs %, Media %, Code %).
   - Starred/Favorite files filter category.

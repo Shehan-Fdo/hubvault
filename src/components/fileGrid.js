@@ -5,10 +5,11 @@ import { decryptBuffer } from '../services/crypto.js';
 import { openPreviewModal } from './filePreview.js';
 import { openUploadModal } from './uploadModal.js';
 import { openAuthModal } from './authModal.js';
-import { showContextMenu } from './contextMenu.js';
+import { showContextMenu, showFolderContextMenu } from './contextMenu.js';
 import { showConfirmModal } from './confirmModal.js';
 import { downloadFileWithProgressHF, deleteFileFromHF, moveFileInHF, fetchFileList } from '../services/hfStorage.js';
 import { showToast } from './toast.js';
+
 
 
 export async function triggerDirectDownload(file) {
@@ -151,10 +152,6 @@ export function renderFileGrid(container) {
             🗑️ Empty Trash
           </button>
         ` : ''}
-        <div class="view-controls">
-          <button class="icon-btn ${state.viewMode === 'grid' ? 'active' : ''}" id="btn-view-grid" title="Grid View">▦</button>
-          <button class="icon-btn ${state.viewMode === 'list' ? 'active' : ''}" id="btn-view-list" title="List View">≡</button>
-        </div>
       </div>
     </div>
 
@@ -189,101 +186,79 @@ export function renderFileGrid(container) {
         ` : ''}
       </div>
     ` : `
-
-      <div class="${state.viewMode === 'grid' ? 'file-grid' : 'compact-file-list'}" style="${state.viewMode === 'list' ? 'background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm);' : ''}">
-        
-        <!-- Render Folders -->
-        ${folderContents.folders.map(folderName => {
-          const folderPath = state.currentPath ? `${state.currentPath}/${folderName}` : folderName;
-
-          if (state.viewMode === 'list') {
-            return `
-              <div class="file-card-item folder-card-item" data-folder="${folderPath}" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s; background: #F8FAFC;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                  <div style="font-size: 1.1rem; color: var(--accent-primary);">📁</div>
-                  <div style="font-weight: 600; font-size: 0.9rem;">${folderName}</div>
-                </div>
-                <span style="color: var(--text-subtle); font-size: 0.8rem;">Directory →</span>
-              </div>
-            `;
-          }
-
-          return `
-            <div class="file-card folder-card-item" data-folder="${folderPath}" style="background: #F8FAFC; border-color: var(--border-color);">
-              <div class="file-card-top">
-                <div class="file-icon" style="background: var(--accent-blue-light); color: var(--accent-primary);">📁</div>
-              </div>
-              <div>
-                <div class="file-name" style="font-weight: 700;">${folderName}</div>
-                <div style="font-size: 0.75rem; color: var(--text-subtle); margin-top: 2px;">Directory</div>
-              </div>
+      <div>
+        <!-- Render Folders as Grid -->
+        ${folderContents.folders.length > 0 ? `
+          <div style="margin-bottom: ${folderContents.files.length > 0 ? '24px' : '0'};">
+            <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-main); margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+              <span>📁 Folders</span>
+              <span style="font-size: 0.78rem; color: var(--text-subtle); font-weight: 500;">(${folderContents.folders.length})</span>
             </div>
-          `;
-        }).join('')}
-
-        <!-- Render Files -->
-        ${folderContents.files.map((file, idx) => {
-          const encrypted = isEncryptedFileName(file.name);
-          const cleanName = getCleanFileName(file.name);
-          const category = getFileCategory(file.name);
-          const isStarred = state.starredPaths.has(file.path);
-          const isSelected = state.selectedFilePaths.has(file.path);
-
-          const iconSymbol = {
-            image: '🖼️',
-            document: '📄',
-            media: '🎵',
-            code: '💻',
-            other: '📦'
-          }[category] || '📦';
-
-          if (state.viewMode === 'list') {
-            return `
-              <div class="file-card-item list-row-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s; background: ${isSelected ? 'var(--accent-blue-light)' : '#FFFFFF'};">
-                <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
-                  <input type="checkbox" class="file-select-chk" data-path="${file.path}" ${isSelected ? 'checked' : ''} style="width: 15px; height: 15px; cursor: pointer;" />
-                  <div style="font-size: 1.1rem; flex-shrink: 0;">${iconSymbol}</div>
-                  <div class="file-name" style="font-size: 0.88rem; font-weight: 500; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                    ${cleanName} ${isStarred ? '⭐' : ''}
+            <div class="file-grid">
+              ${folderContents.folders.map(folderName => {
+                const folderPath = state.currentPath ? `${state.currentPath}/${folderName}` : folderName;
+                return `
+                  <div class="file-card folder-card-item" data-folder="${folderPath}" data-folder-name="${folderName}" style="background: #F8FAFC; border-color: var(--border-color);">
+                    <div class="file-card-top">
+                      <div class="file-icon" style="background: var(--accent-blue-light); color: var(--accent-primary);">📁</div>
+                      <button class="icon-btn btn-folder-ctx" data-folder-name="${folderName}" data-folder-path="${folderPath}" title="Folder Options" style="width: 28px; height: 28px; border: none; background: transparent; color: var(--text-subtle);">⋮</button>
+                    </div>
+                    <div>
+                      <div class="file-name" style="font-weight: 700;" title="${folderName}">${folderName}</div>
+                      <div style="font-size: 0.75rem; color: var(--text-subtle); margin-top: 2px;">Directory</div>
+                    </div>
                   </div>
-                </div>
-                
-                <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0; margin-left: 16px;">
-                  ${encrypted ? '<span class="lock-badge" style="padding: 2px 7px; font-size: 0.72rem;">🔒 AES-256</span>' : ''}
-                  <span style="font-size: 0.82rem; color: var(--text-subtle); min-width: 70px; text-align: right;">${formatBytes(file.size)}</span>
-                  <button class="icon-btn btn-row-download" data-index="${idx}" title="Download File" style="width: 28px; height: 28px; font-size: 0.85rem;">⬇️</button>
-                  <button class="icon-btn btn-ctx-menu" data-index="${idx}" title="More Actions" style="width: 28px; height: 28px; border: none; background: transparent; color: var(--text-subtle);">⋮</button>
-                </div>
-              </div>
-            `;
-          }
-
-          return `
-            <div class="file-card file-card-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="${isSelected ? 'border-color: var(--accent-primary); background: var(--accent-blue-light);' : ''}">
-              <div class="file-card-top">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <input type="checkbox" class="file-select-chk" data-path="${file.path}" ${isSelected ? 'checked' : ''} style="width: 16px; height: 16px; cursor: pointer;" />
-                  <div class="file-icon ${category}">${iconSymbol}</div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  ${encrypted ? '<span class="lock-badge">🔒</span>' : ''}
-                  <button class="icon-btn btn-row-download" data-index="${idx}" title="Download File" style="width: 28px; height: 28px; font-size: 0.85rem;">⬇️</button>
-                  <button class="icon-btn btn-ctx-menu" data-index="${idx}" style="width: 28px; height: 28px;">⋮</button>
-                </div>
-              </div>
-
-              <div>
-                <div class="file-name" title="${cleanName}">${cleanName} ${isStarred ? '⭐' : ''}</div>
-              </div>
-
-              <div class="file-meta">
-                <span>${formatBytes(file.size)}</span>
-                <span style="color: var(--accent-primary); font-weight: 600;">View →</span>
-              </div>
+                `;
+              }).join('')}
             </div>
-          `;
-        }).join('')}
+          </div>
+        ` : ''}
 
+        <!-- Render Files as List -->
+        ${folderContents.files.length > 0 ? `
+          <div>
+            <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-main); margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+              <span>📄 Files</span>
+              <span style="font-size: 0.78rem; color: var(--text-subtle); font-weight: 500;">(${folderContents.files.length})</span>
+            </div>
+            <div class="compact-file-list" style="background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm);">
+              ${folderContents.files.map((file, idx) => {
+                const encrypted = isEncryptedFileName(file.name);
+                const cleanName = getCleanFileName(file.name);
+                const category = getFileCategory(file.name);
+                const isStarred = state.starredPaths.has(file.path);
+                const isSelected = state.selectedFilePaths.has(file.path);
+
+                const iconSymbol = {
+                  image: '🖼️',
+                  document: '📄',
+                  media: '🎵',
+                  code: '💻',
+                  other: '📦'
+                }[category] || '📦';
+
+                return `
+                  <div class="file-card-item list-row-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s; background: ${isSelected ? 'var(--accent-blue-light)' : '#FFFFFF'};">
+                    <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
+                      <input type="checkbox" class="file-select-chk" data-path="${file.path}" ${isSelected ? 'checked' : ''} style="width: 15px; height: 15px; cursor: pointer;" />
+                      <div style="font-size: 1.1rem; flex-shrink: 0;">${iconSymbol}</div>
+                      <div class="file-name" style="font-size: 0.88rem; font-weight: 500; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${cleanName} ${isStarred ? '⭐' : ''}
+                      </div>
+                    </div>
+                    
+                    <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0; margin-left: 16px;">
+                      ${encrypted ? '<span class="lock-badge" style="padding: 2px 7px; font-size: 0.72rem;">🔒 AES-256</span>' : ''}
+                      <span style="font-size: 0.82rem; color: var(--text-subtle); min-width: 70px; text-align: right;">${formatBytes(file.size)}</span>
+                      <button class="icon-btn btn-row-download" data-index="${idx}" title="Download File" style="width: 28px; height: 28px; font-size: 0.85rem;">⬇️</button>
+                      <button class="icon-btn btn-ctx-menu" data-index="${idx}" title="More Actions" style="width: 28px; height: 28px; border: none; background: transparent; color: var(--text-subtle);">⋮</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
     `}
   `;
@@ -294,14 +269,24 @@ export function renderFileGrid(container) {
     });
   });
 
-  container.querySelector('#btn-view-grid')?.addEventListener('click', () => state.setViewMode('grid'));
-  container.querySelector('#btn-view-list')?.addEventListener('click', () => state.setViewMode('list'));
-
   container.querySelector('#btn-upload-empty')?.addEventListener('click', () => openUploadModal());
 
   container.querySelectorAll('.folder-card-item').forEach(card => {
     card.addEventListener('click', (e) => {
+      if (e.target.closest('.btn-folder-ctx')) return;
       state.setPath(e.currentTarget.dataset.folder);
+    });
+
+    card.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showFolderContextMenu(e.clientX, e.clientY, e.currentTarget.dataset.folderName, e.currentTarget.dataset.folder);
+    });
+  });
+
+  container.querySelectorAll('.btn-folder-ctx').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showFolderContextMenu(e.clientX, e.clientY, e.currentTarget.dataset.folderName, e.currentTarget.dataset.folderPath);
     });
   });
 
@@ -311,6 +296,7 @@ export function renderFileGrid(container) {
       state.toggleFileSelection(e.currentTarget.dataset.path);
     });
   });
+
 
   container.querySelectorAll('.file-card-item, .list-row-item').forEach(card => {
     card.addEventListener('click', (e) => {

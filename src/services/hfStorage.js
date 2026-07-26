@@ -1,4 +1,4 @@
-import { listFiles, downloadFile, uploadFiles, uploadFilesWithProgress, deleteFile, createRepo } from '@huggingface/hub';
+import { listFiles, downloadFile, uploadFiles, uploadFilesWithProgress, deleteFile, deleteFiles, commit, createRepo } from '@huggingface/hub';
 
 export async function verifyTokenAndRepo(accessToken, repoName, isPrivate = true) {
   if (!accessToken || !repoName) {
@@ -179,23 +179,68 @@ export function downloadFileWithProgressHF(accessToken, repoName, filePath, know
   });
 }
 
-export async function deleteFileFromHF(accessToken, repoName, filePath) {
+export async function deleteFilesFromHF(accessToken, repoName, filePaths, commitTitle) {
+  if (!filePaths || filePaths.length === 0) return;
   const repo = { type: 'dataset', name: repoName };
   const credentials = { accessToken };
 
-  await deleteFile({
+  if (filePaths.length === 1) {
+    await deleteFile({
+      repo,
+      credentials,
+      accessToken,
+      path: filePaths[0],
+      commitTitle: commitTitle || `Delete ${filePaths[0]} via Personal Storage`
+    });
+    return;
+  }
+
+  await deleteFiles({
     repo,
     credentials,
     accessToken,
-    path: filePath,
-    commitTitle: `Delete ${filePath} via Personal Storage`
+    paths: filePaths,
+    commitTitle: commitTitle || `Delete ${filePaths.length} files via Personal Storage`
+  });
+}
+
+export async function deleteFileFromHF(accessToken, repoName, filePath) {
+  return deleteFilesFromHF(accessToken, repoName, [filePath]);
+}
+
+export async function moveFilesManyHF(accessToken, repoName, pathPairs, commitTitle) {
+  if (!pathPairs || pathPairs.length === 0) return;
+  const repo = { type: 'dataset', name: repoName };
+  const credentials = { accessToken };
+
+  const downloaded = await Promise.all(
+    pathPairs.map(pair => downloadFileFromHF(accessToken, repoName, pair.oldPath).then(buffer => ({ ...pair, buffer })))
+  );
+
+  const operations = [];
+  downloaded.forEach(item => {
+    operations.push({
+      operation: 'addOrUpdate',
+      path: item.newPath,
+      content: new Blob([item.buffer])
+    });
+    operations.push({
+      operation: 'delete',
+      path: item.oldPath
+    });
+  });
+
+  await commit({
+    repo,
+    credentials,
+    accessToken,
+    title: commitTitle || `Move ${pathPairs.length} file(s) via Personal Storage`,
+    operations
   });
 }
 
 export async function moveFileInHF(accessToken, repoName, oldPath, newPath) {
-  const fileBuffer = await downloadFileFromHF(accessToken, repoName, oldPath);
-  const blob = new Blob([fileBuffer]);
-  await uploadFileToHF(accessToken, repoName, newPath, blob);
-  await deleteFileFromHF(accessToken, repoName, oldPath);
+  return moveFilesManyHF(accessToken, repoName, [{ oldPath, newPath }]);
 }
+
 

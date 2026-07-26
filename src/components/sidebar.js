@@ -84,25 +84,40 @@ export function renderSidebar(container) {
         ${state.isVaultUnlocked ? 'Lock Vault Key' : 'Unlock Vault Key'}
       </button>
 
-      <!-- Storage Breakdown Bar (Blue Minimal Palette) -->
-      <div style="border-top: 1px solid var(--border-color); padding-top: 12px; font-size: 0.8rem;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-          <span style="color: var(--text-subtle);">Used Storage:</span>
-          <span style="font-weight: 700; color: var(--text-main);">${formatBytes(totalBytes)}</span>
+      <!-- Active Vault Storage Breakdown (Single Vault View based on state.vaultMode) -->
+      <div style="border-top: 1px solid var(--border-color); padding-top: 12px; font-size: 0.8rem; display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 0.85rem;">
+            ${state.vaultMode === 'private' ? '🔒' : '🌐'}
+          </span>
+          <span style="font-weight: 700; color: var(--text-main); font-size: 0.82rem; white-space: nowrap;">
+            ${formatBytes(totalBytes)} / ${state.activeQuotaLabel}
+          </span>
         </div>
 
-        <div style="display: flex; height: 6px; border-radius: var(--radius-full); overflow: hidden; background: #E2E8F0; margin-bottom: 8px;">
-          <div style="width: ${getPercent(categoryBytes.image)}%; background: #2563EB;" title="Photos (${getPercent(categoryBytes.image)}%)"></div>
-          <div style="width: ${getPercent(categoryBytes.document)}%; background: #3B82F6;" title="Docs (${getPercent(categoryBytes.document)}%)"></div>
-          <div style="width: ${getPercent(categoryBytes.media)}%; background: #60A5FA;" title="Media (${getPercent(categoryBytes.media)}%)"></div>
-          <div style="width: ${getPercent(categoryBytes.code)}%; background: #93C5FD;" title="Code (${getPercent(categoryBytes.code)}%)"></div>
+        <!-- Quota Fill Progress Bar -->
+        <div style="height: 6px; border-radius: var(--radius-full); overflow: hidden; background: #E2E8F0;" title="${formatBytes(totalBytes)} of ${state.activeQuotaLabel} used">
+          <div style="width: ${Math.min(100, Math.max(0.5, (totalBytes / state.activeQuotaBytes) * 100)).toFixed(2)}%; background: ${state.vaultMode === 'private' ? 'var(--accent-primary)' : '#0EA5E9'}; height: 100%;"></div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 0.7rem; color: var(--text-subtle);">
-          <span style="color: #2563EB;">■ Images (${getPercent(categoryBytes.image)}%)</span>
-          <span style="color: #3B82F6;">■ Docs (${getPercent(categoryBytes.document)}%)</span>
-          <span style="color: #60A5FA;">■ Media (${getPercent(categoryBytes.media)}%)</span>
-          <span style="color: #93C5FD;">■ Code (${getPercent(categoryBytes.code)}%)</span>
+        <!-- Active Content Type Distribution -->
+        <div style="border-top: 1px dashed var(--border-color); padding-top: 8px; margin-top: 2px;">
+          <div style="font-size: 0.72rem; color: var(--text-subtle); margin-bottom: 6px; font-weight: 600;">
+            Active File Types
+          </div>
+          <div style="display: flex; height: 5px; border-radius: var(--radius-full); overflow: hidden; background: #E2E8F0; margin-bottom: 6px;">
+            <div style="width: ${getPercent(categoryBytes.image)}%; background: #2563EB;" title="Photos (${getPercent(categoryBytes.image)}%)"></div>
+            <div style="width: ${getPercent(categoryBytes.document)}%; background: #3B82F6;" title="Docs (${getPercent(categoryBytes.document)}%)"></div>
+            <div style="width: ${getPercent(categoryBytes.media)}%; background: #60A5FA;" title="Media (${getPercent(categoryBytes.media)}%)"></div>
+            <div style="width: ${getPercent(categoryBytes.code)}%; background: #93C5FD;" title="Code (${getPercent(categoryBytes.code)}%)"></div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 0.7rem; color: var(--text-subtle);">
+            <span style="color: #2563EB;">■ Images (${getPercent(categoryBytes.image)}%)</span>
+            <span style="color: #3B82F6;">■ Docs (${getPercent(categoryBytes.document)}%)</span>
+            <span style="color: #60A5FA;">■ Media (${getPercent(categoryBytes.media)}%)</span>
+            <span style="color: #93C5FD;">■ Code (${getPercent(categoryBytes.code)}%)</span>
+          </div>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { state } from '../services/state.js';
 import { getCleanFileName } from '../services/format.js';
 import { openPreviewModal } from './filePreview.js';
-import { deleteFileFromHF, moveFileInHF, fetchFileList } from '../services/hfStorage.js';
+import { deleteFileFromHF, deleteFilesFromHF, moveFileInHF, moveFilesManyHF, fetchFileList } from '../services/hfStorage.js';
 import { isTrashPath, toTrashPath, fromTrashPath } from '../services/pathUtils.js';
 import { showToast } from './toast.js';
 import { triggerDirectDownload } from './fileGrid.js';
@@ -46,36 +46,7 @@ export function showContextMenu(x, y, file) {
   `;
 
 
-  const style = document.createElement('style');
-  style.id = 'ctx-style';
-  style.innerHTML = `
-    .ctx-item {
-      background: transparent;
-      border: none;
-      padding: 8px 12px;
-      text-align: left;
-      font-size: 0.85rem;
-      border-radius: var(--radius-sm);
-      cursor: pointer;
-      color: var(--text-main);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .ctx-item:hover {
-      background: #F1F5F9;
-    }
-    .ctx-item.danger {
-      color: #DC2626;
-    }
-    .ctx-item.danger:hover {
-      background: #FEF2F2;
-    }
-  `;
-  if (!document.getElementById('ctx-style')) {
-    document.head.appendChild(style);
-  }
-
+  ensureCtxStyle();
   document.body.appendChild(modalAdjustment(menu, x, y));
 
   if (isTrashed) {
@@ -220,6 +191,7 @@ export function showFolderContextMenu(x, y, folderName, folderPath) {
     <button class="ctx-item danger" id="ctx-move-folder-trash">🗑️ Move Folder to Trash</button>
   `;
 
+  ensureCtxStyle();
   document.body.appendChild(modalAdjustment(menu, x, y));
 
   const closeMenu = (e) => {
@@ -251,10 +223,11 @@ export function showFolderContextMenu(x, y, folderName, folderPath) {
         onConfirm: async () => {
           state.setLoading(true);
           try {
-            for (const file of folderFiles) {
-              const trashPath = toTrashPath(file.path);
-              await moveFileInHF(state.accessToken, state.repoName, file.path, trashPath);
-            }
+            const pathPairs = folderFiles.map(file => ({
+              oldPath: file.path,
+              newPath: toTrashPath(file.path)
+            }));
+            await moveFilesManyHF(state.accessToken, state.repoName, pathPairs, `Move folder "${folderName}" to Trash`);
             showToast(`Moved folder "${folderName}" to Trash`, 'success');
             const files = await fetchFileList(state.accessToken, state.repoName);
             state.setFiles(files);
@@ -274,10 +247,11 @@ export function showFolderContextMenu(x, y, folderName, folderPath) {
       state.setLoading(true);
       try {
         const folderFiles = state.files.filter(f => f && typeof f.path === 'string' && (f.path === folderPath || f.path.startsWith(folderPath + '/')));
-        for (const file of folderFiles) {
-          const originalPath = fromTrashPath(file.path);
-          await moveFileInHF(state.accessToken, state.repoName, file.path, originalPath);
-        }
+        const pathPairs = folderFiles.map(file => ({
+          oldPath: file.path,
+          newPath: fromTrashPath(file.path)
+        }));
+        await moveFilesManyHF(state.accessToken, state.repoName, pathPairs, `Restore folder "${folderName}"`);
         showToast(`Restored folder "${folderName}"`, 'success');
         const files = await fetchFileList(state.accessToken, state.repoName);
         state.setFiles(files);
@@ -301,9 +275,8 @@ export function showFolderContextMenu(x, y, folderName, folderPath) {
         onConfirm: async () => {
           state.setLoading(true);
           try {
-            for (const file of folderFiles) {
-              await deleteFileFromHF(state.accessToken, state.repoName, file.path);
-            }
+            const filePaths = folderFiles.map(file => file.path);
+            await deleteFilesFromHF(state.accessToken, state.repoName, filePaths, `Permanently delete folder "${folderName}"`);
             showToast(`Permanently deleted folder "${folderName}"`, 'success');
             const files = await fetchFileList(state.accessToken, state.repoName);
             state.setFiles(files);
@@ -324,4 +297,40 @@ function modalAdjustment(element, x, y) {
   if (y + 200 > winHeight) element.style.top = `${winHeight - 210}px`;
   return element;
 }
+
+function ensureCtxStyle() {
+  if (document.getElementById('ctx-style')) return;
+  const style = document.createElement('style');
+  style.id = 'ctx-style';
+  style.innerHTML = `
+    .ctx-item {
+      background: transparent;
+      border: none !important;
+      outline: none !important;
+      padding: 8px 12px;
+      text-align: left;
+      font-size: 0.85rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      box-sizing: border-box;
+      box-shadow: none !important;
+    }
+    .ctx-item:hover {
+      background: #F1F5F9;
+    }
+    .ctx-item.danger {
+      color: #DC2626;
+    }
+    .ctx-item.danger:hover {
+      background: #FEF2F2;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 

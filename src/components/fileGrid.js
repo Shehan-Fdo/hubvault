@@ -7,7 +7,7 @@ import { openUploadModal } from './uploadModal.js';
 import { openAuthModal } from './authModal.js';
 import { showContextMenu, showFolderContextMenu } from './contextMenu.js';
 import { showConfirmModal } from './confirmModal.js';
-import { downloadFileWithProgressHF, deleteFileFromHF, moveFileInHF, fetchFileList } from '../services/hfStorage.js';
+import { downloadFileWithProgressHF, deleteFileFromHF, deleteFilesFromHF, moveFileInHF, moveFilesManyHF, fetchFileList } from '../services/hfStorage.js';
 import { showToast } from './toast.js';
 
 
@@ -355,14 +355,13 @@ export function renderFileGrid(container) {
       isDanger: true,
       onConfirm: async () => {
         state.setLoading(true);
-        for (const file of trashedFiles) {
-          try {
-            await deleteFileFromHF(state.accessToken, state.repoName, file.path);
-          } catch (err) {
-            console.error('Failed deleting trashed file:', err);
-          }
+        try {
+          const filePaths = trashedFiles.map(f => f.path);
+          await deleteFilesFromHF(state.accessToken, state.repoName, filePaths, 'Empty Recycle Bin');
+          showToast('Emptied Recycle Bin', 'success');
+        } catch (err) {
+          showToast(`Failed emptying Recycle Bin: ${err.message}`, 'error');
         }
-        showToast('Emptied Recycle Bin', 'success');
         const files = await fetchFileList(state.accessToken, state.repoName);
         state.setFiles(files);
       }
@@ -377,16 +376,17 @@ export function renderFileGrid(container) {
   container.querySelector('#btn-bulk-restore')?.addEventListener('click', async () => {
     const selected = Array.from(state.selectedFilePaths);
     state.setLoading(true);
-    for (const filePath of selected) {
-      try {
-        const originalPath = fromTrashPath(filePath);
-        await moveFileInHF(state.accessToken, state.repoName, filePath, originalPath);
-      } catch (err) {
-        showToast(`Failed restoring ${filePath}: ${err.message}`, 'error');
-      }
+    try {
+      const pathPairs = selected.map(filePath => ({
+        oldPath: filePath,
+        newPath: fromTrashPath(filePath)
+      }));
+      await moveFilesManyHF(state.accessToken, state.repoName, pathPairs, `Bulk restore ${selected.length} items`);
+      showToast('Restored selected files', 'success');
+      state.clearSelection();
+    } catch (err) {
+      showToast(`Failed restoring files: ${err.message}`, 'error');
     }
-    showToast('Restored selected files', 'success');
-    state.clearSelection();
     const files = await fetchFileList(state.accessToken, state.repoName);
     state.setFiles(files);
   });
@@ -403,20 +403,22 @@ export function renderFileGrid(container) {
       isDanger: true,
       onConfirm: async () => {
         state.setLoading(true);
-        for (const filePath of selected) {
-          try {
-            if (inTrashView) {
-              await deleteFileFromHF(state.accessToken, state.repoName, filePath);
-            } else {
-              const trashPath = toTrashPath(filePath);
-              await moveFileInHF(state.accessToken, state.repoName, filePath, trashPath);
-            }
-          } catch (err) {
-            showToast(`Failed operation on ${filePath}: ${err.message}`, 'error');
+        try {
+          if (inTrashView) {
+            await deleteFilesFromHF(state.accessToken, state.repoName, selected, `Bulk delete ${selected.length} items`);
+            showToast('Permanently deleted selected items', 'success');
+          } else {
+            const pathPairs = selected.map(filePath => ({
+              oldPath: filePath,
+              newPath: toTrashPath(filePath)
+            }));
+            await moveFilesManyHF(state.accessToken, state.repoName, pathPairs, `Bulk move ${selected.length} items to Trash`);
+            showToast('Moved selected items to Trash', 'success');
           }
+          state.clearSelection();
+        } catch (err) {
+          showToast(`Bulk operation failed: ${err.message}`, 'error');
         }
-        showToast(inTrashView ? 'Permanently deleted selected files' : 'Moved selected files to Trash', 'success');
-        state.clearSelection();
         const files = await fetchFileList(state.accessToken, state.repoName);
         state.setFiles(files);
       }

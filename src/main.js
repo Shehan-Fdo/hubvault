@@ -30,6 +30,19 @@ function initApp() {
       .then(() => fetchFileList(state.accessToken, state.repoName))
       .then(files => {
         state.setFiles(files);
+        // Background sync second vault repo if available
+        const otherRepo = state.vaultMode === 'private' ? state.publicRepoName : state.privateRepoName;
+        if (otherRepo) {
+          fetchFileList(state.accessToken, otherRepo)
+            .then(otherFiles => {
+              if (state.vaultMode === 'private') {
+                state.setPublicFiles(otherFiles);
+              } else {
+                state.setPrivateFiles(otherFiles);
+              }
+            })
+            .catch(() => {});
+        }
       })
       .catch(err => {
         console.error('Initial bucket connection error:', err);

@@ -15,6 +15,11 @@ class AppState {
 
     
     this.files = [];
+    this.privateFiles = [];
+    this.publicFiles = [];
+    this.privateQuotaBytes = 99 * 1024 * 1024 * 1024; // 99 GB
+    this.publicQuotaBytes = 8 * 1024 * 1024 * 1024 * 1024; // 8 TB
+
     this.loading = false;
     this.error = null;
 
@@ -45,6 +50,28 @@ class AppState {
     return this.vaultMode === 'public' ? this.publicRepoName : this.privateRepoName;
   }
 
+  get activeQuotaBytes() {
+    return this.vaultMode === 'private' ? this.privateQuotaBytes : this.publicQuotaBytes;
+  }
+
+  get activeQuotaLabel() {
+    return this.vaultMode === 'private' ? '99 GB' : '8 TB';
+  }
+
+  get privateUsedBytes() {
+    const list = this.vaultMode === 'private' ? this.files : (this.privateFiles || []);
+    return list.reduce((sum, f) => sum + (f && f.size ? f.size : 0), 0);
+  }
+
+  get publicUsedBytes() {
+    const list = this.vaultMode === 'public' ? this.files : (this.publicFiles || []);
+    return list.reduce((sum, f) => sum + (f && f.size ? f.size : 0), 0);
+  }
+
+  get totalUsedBytes() {
+    return this.privateUsedBytes + this.publicUsedBytes;
+  }
+
   subscribe(listener) {
     this.listeners.push(listener);
     return () => {
@@ -71,6 +98,11 @@ class AppState {
     localStorage.setItem('vault_mode', mode);
     this.currentPath = '';
     this.selectedFilePaths.clear();
+    if (mode === 'private' && this.privateFiles.length > 0) {
+      this.files = this.privateFiles;
+    } else if (mode === 'public' && this.publicFiles.length > 0) {
+      this.files = this.publicFiles;
+    }
     this.notify();
   }
 
@@ -88,8 +120,29 @@ class AppState {
 
   setFiles(files) {
     this.files = Array.isArray(files) ? files : [];
+    if (this.vaultMode === 'private') {
+      this.privateFiles = this.files;
+    } else {
+      this.publicFiles = this.files;
+    }
     this.loading = false;
     this.selectedFilePaths.clear();
+    this.notify();
+  }
+
+  setPrivateFiles(files) {
+    this.privateFiles = Array.isArray(files) ? files : [];
+    if (this.vaultMode === 'private') {
+      this.files = this.privateFiles;
+    }
+    this.notify();
+  }
+
+  setPublicFiles(files) {
+    this.publicFiles = Array.isArray(files) ? files : [];
+    if (this.vaultMode === 'public') {
+      this.files = this.publicFiles;
+    }
     this.notify();
   }
 

@@ -506,3 +506,51 @@ button, input, select, textarea {
   from { transform: translateX(100%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
+
+/* Context Menu Items */
+.ctx-item {
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 0.85rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ctx-item:hover {
+  background: #F1F5F9;
+}
+
+.ctx-item.danger {
+  color: #DC2626;
+}
+
+.ctx-item.danger:hover {
+  background: #FEF2F2;
+}
+
+/* Options Buttons Clean Reset */
+.btn-folder-ctx, .btn-ctx-menu {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s;
+}
+
+.btn-folder-ctx:hover, .btn-ctx-menu:hover {
+  background: #F1F5F9 !important;
+  color: var(--accent-primary) !important;
+}
+
+

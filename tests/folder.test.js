@@ -35,3 +35,26 @@ test('folder deletion file matching logic', () => {
     'Documents/.keep'
   ]);
 });
+
+test('storage capacity quota calculation for private (99GB) and public (8TB) vaults', () => {
+  const privateFiles = [
+    { name: 'file1.txt', size: 200000000 },
+    { name: 'file2.jpg', size: 8610000 }
+  ];
+  const publicFiles = [
+    { name: 'pub1.png', size: 15200000 }
+  ];
+
+  const privateUsed = privateFiles.reduce((acc, f) => acc + f.size, 0);
+  const publicUsed = publicFiles.reduce((acc, f) => acc + f.size, 0);
+
+  const privateQuota = 99 * 1024 * 1024 * 1024;
+  const publicQuota = 8 * 1024 * 1024 * 1024 * 1024;
+
+  assert.equal(privateUsed, 208610000);
+  assert.equal(publicUsed, 15200000);
+  assert.equal(privateQuota, 106300440576);
+  assert.equal(publicQuota, 8796093022208);
+});
+
+

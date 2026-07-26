@@ -221,13 +221,14 @@ export function renderFileGrid(container) {
               <span>📄 Files</span>
               <span style="font-size: 0.78rem; color: var(--text-subtle); font-weight: 500;">(${folderContents.files.length})</span>
             </div>
-            <div class="compact-file-list" style="background: #FFFFFF; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm);">
+            <div class="compact-file-list" style="background: transparent; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm);">
               ${folderContents.files.map((file, idx) => {
                 const encrypted = isEncryptedFileName(file.name);
                 const cleanName = getCleanFileName(file.name);
                 const category = getFileCategory(file.name);
                 const isStarred = state.starredPaths.has(file.path);
                 const isSelected = state.selectedFilePaths.has(file.path);
+                const isLast = idx === folderContents.files.length - 1;
 
                 const iconSymbol = {
                   image: '🖼️',
@@ -238,7 +239,7 @@ export function renderFileGrid(container) {
                 }[category] || '📦';
 
                 return `
-                  <div class="file-card-item list-row-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s; background: ${isSelected ? 'var(--accent-blue-light)' : '#FFFFFF'};">
+                  <div class="file-card-item list-row-item ${isSelected ? 'selected' : ''}" data-index="${idx}" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; ${isLast ? '' : 'border-bottom: 1px solid var(--border-color);'} cursor: pointer; transition: background 0.15s; background: ${isSelected ? 'var(--accent-blue-light)' : 'transparent'};">
                     <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;">
                       <input type="checkbox" class="file-select-chk" data-path="${file.path}" ${isSelected ? 'checked' : ''} style="width: 15px; height: 15px; cursor: pointer;" />
                       <div style="font-size: 1.1rem; flex-shrink: 0;">${iconSymbol}</div>
@@ -331,7 +332,7 @@ export function renderFileGrid(container) {
     });
     row.addEventListener('mouseleave', () => {
       if (!row.classList.contains('selected')) {
-        row.style.background = '#FFFFFF';
+        row.style.background = 'transparent';
       }
     });
   });

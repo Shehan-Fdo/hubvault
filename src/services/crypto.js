@@ -1,7 +1,8 @@
-const PBKDF2_ITERATIONS = 100000;
+export const PBKDF2_ITERATIONS = 210000;
 const KEY_LENGTH = 256;
 const SALT_SIZE = 16;
 const IV_SIZE = 12;
+
 
 export async function deriveKey(passphrase, salt) {
   const encoder = new TextEncoder();

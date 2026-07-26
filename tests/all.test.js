@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { formatBytes, getFileCategory, isEncryptedFileName } from '../src/services/format.js';
-import { encryptBuffer, decryptBuffer } from '../src/services/crypto.js';
+import { encryptBuffer, decryptBuffer, PBKDF2_ITERATIONS } from '../src/services/crypto.js';
 import { calculateProgress, formatDuration, parseFolderPath, getFolderContents } from '../src/services/pathUtils.js';
+
 
 test('formatBytes helper', () => {
   assert.equal(formatBytes(0), '0 B');
@@ -29,6 +30,7 @@ test('encrypted filename helper', () => {
 });
 
 test('Web Crypto AES-256-GCM encryption & decryption', async () => {
+  assert.equal(PBKDF2_ITERATIONS, 210000);
   const passphrase = 'test-secret-key';
   const originalText = 'Hello Antigravity Zero-Knowledge Vault!';
   const encoder = new TextEncoder();
@@ -43,6 +45,7 @@ test('Web Crypto AES-256-GCM encryption & decryption', async () => {
 
   assert.equal(decryptedText, originalText);
 });
+
 
 test('calculateProgress speed and ETA helper', () => {
   const res = calculateProgress(500, 1000, 1000);

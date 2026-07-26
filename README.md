@@ -13,7 +13,7 @@ A modern, high-performance personal cloud storage web application powered by pri
 - **🤗 Hugging Face Backend**: Uses Hugging Face Datasets repository as an unlimited cloud bucket via `@huggingface/hub` SDK.
 - **🔐 Zero-Knowledge End-to-End Encryption**:
   - Files encrypted in browser with AES-256-GCM using Web Crypto API (`crypto.subtle`).
-  - Key derived via PBKDF2 with SHA-256 (100,000 iterations).
+  - Key derived via PBKDF2 with SHA-256 (210,000 iterations - OWASP/NIST standard).
   - Hugging Face servers only store encrypted binary payloads (`.enc`). Passphrase never leaves local client memory.
 - **📊 Real-time Upload Progress Tray**:
   - Floating bottom-right tray showing live upload percentage, transfer speed (KB/s, MB/s), remaining ETA time per file and batch progress bar.
@@ -28,7 +28,8 @@ A modern, high-performance personal cloud storage web application powered by pri
   - Storage analytics breakdown in sidebar (Images %, Docs %, Media %, Code %).
   - Starred/Favorite files filter category.
 - **⚙️ Environment Configuration**:
-  - Auto-login support via `.env` file (`VITE_HF_ACCESS_TOKEN`, `VITE_HF_REPO_NAME`, `VITE_VAULT_PASSPHRASE`).
+  - Auto-login support via `.env` file (`VITE_HF_ACCESS_TOKEN`, `VITE_HF_REPO_NAME`). Passphrase managed securely in browser session memory.
+
 
 ---
 

@@ -8,12 +8,9 @@ class AppState {
     this.privateRepoName = localStorage.getItem('hf_private_repo_name') || import.meta.env.VITE_HF_REPO_NAME || 'ShehanKavindu/CloudStorage';
     this.publicRepoName = localStorage.getItem('hf_public_repo_name') || 'ShehanKavindu/PublicStorage';
 
-    const envPassphrase = import.meta.env.VITE_VAULT_PASSPHRASE || '';
-    this.passphrase = sessionStorage.getItem('vault_passphrase') || envPassphrase;
+    this.passphrase = sessionStorage.getItem('vault_passphrase') || '';
     this.isVaultUnlocked = !!this.passphrase;
-    if (envPassphrase && !sessionStorage.getItem('vault_passphrase')) {
-      sessionStorage.setItem('vault_passphrase', envPassphrase);
-    }
+
     
     this.files = [];
     this.loading = false;
